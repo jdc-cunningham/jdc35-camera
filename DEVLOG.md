@@ -15,6 +15,8 @@
 
 - [ ] black and white software filter
 
+- [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
+
 ### 11/16/2026
 
 9:07 PM
