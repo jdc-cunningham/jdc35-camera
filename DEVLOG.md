@@ -17,6 +17,28 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/24/2026
+
+11:21 PM
+
+So I'll be moved into my new apt by Dec 7 and at that point I can start walking around outside doing photography.
+
+I want to have this camera built and programmed by then.
+
+I want to watch the upcoming Blade Runner 2099 show which comes out this Friday.
+
+I have a half day tomorrow and then Thu/Fri off so I'll get this camera designed and built by the weekend latest.
+
+I need to get to printable stage before I watch any of Blade Runner
+
+Software I can slack on, it's the hardware I need to design/print build.
+
+The printing is going to take a while, the JDC34 camera the back half took 13 hours to print...
+
+This one it's two halves and then it has extra side pieces in a different color.
+
+I'll program the software with the x220.
+
 ### 11/16/2026
 
 9:07 PM
