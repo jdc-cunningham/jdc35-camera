@@ -17,6 +17,50 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/26/2026
+
+1:49 PM
+
+Alright so I actually just went ahead and binged Blade Runner 2099 lol, it was good
+
+I have four days in a row to make this camera, I can sleep in as long as I want to
+
+I just need to do it, I have nothing else to do, good for content for the YT channel
+
+I still need to do my workout
+
+First thing I have to do is design the Pi 3B which is just a basic volume type measurement
+
+Then place the parts and design the shell
+
+What's funny is I'm still using Google Sketchup and I know this shit is gonna start lagging at some point
+
+3:01 PM
+
+Alright I did my work out, have a new cup of coffee
+
+I will say I'm not really feeling psyched to do this
+
+It feels like a chore, but I want to have a physical camera to use/work on software wise
+
+The other cameras still exist (two I gave away)
+
+At least this camera is pretty simple in terms of components and body, it doesn't have like a hinge mechanism for example
+
+3:02 PM
+
+Alright starting to model the Pi 3B let's see how long it takes me, I know I could get a model from somewhere online
+
+3:31 PM
+
+Alright very basic Pi 3B modeled, mostly concerned about outer-most dimensions
+
+3:33 PM
+
+Now to design the shell
+
+---
+
 ### 11/24/2026
 
 11:21 PM
