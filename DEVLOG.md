@@ -1,15 +1,14 @@
 - [ ] modeling
-  - [ ] Raspberry Pi HQ Cam Sensor
-  - [ ] RPi 3B
-  - [ ] DC-DC boost converter
-  - [ ] 3000 mAh 1S lipo
-  - [ ] USB-C battery charger
-  - [ ] shutter button
-  - [ ] back push button
-  - [ ] power button
-
-- [ ] design body
-  - [ ] make screw pegs thicker
+  - [x] Raspberry Pi HQ Cam Sensor
+  - [x] RPi 3B
+  - [x] DC-DC boost converter
+  - [x] 3000 mAh 1S lipo
+  - [x] USB-C battery charger
+  - [x] shutter button
+  - [x] back push button
+  - [x] power button
+  - [ ] design body
+    - [ ] make screw pegs thicker
 
 - [ ] make wrench for C-CS adapter
 
@@ -84,6 +83,26 @@ Faaahhhhhhh
 Yeah I'm stuck right now, I can't extrude this thing
 
 <img src="./devlog-images/shell.JPG"/>
+
+5:18 PM
+
+It looks like I can export the shells as an OBJ and add thickness to it via Fusion/Blender
+
+Let me try that
+
+OMG my sketchup is lagging already f me and it's an i9 50gb of ram situation
+
+5:25 PM
+
+God damn it Fusion isn't working something about not being able to go online
+
+I'll have to uninstall reinstall it
+
+5:42 PM
+
+Got side tracked having to uninstall/reinstall Fusion, I need to do this though so I can do that shell extrusion.
+
+
 
 ---
 
