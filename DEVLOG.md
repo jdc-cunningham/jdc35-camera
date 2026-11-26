@@ -47,6 +47,8 @@ The other cameras still exist (two I gave away)
 
 At least this camera is pretty simple in terms of components and body, it doesn't have like a hinge mechanism for example
 
+<img src="./devlog-images/jdc35-camera-parts.JPG"/>
+
 3:02 PM
 
 Alright starting to model the Pi 3B let's see how long it takes me, I know I could get a model from somewhere online
@@ -58,6 +60,30 @@ Alright very basic Pi 3B modeled, mostly concerned about outer-most dimensions
 3:33 PM
 
 Now to design the shell
+
+3:37 PM
+
+Good thing I checked I had the right HQ cam model, it was the Arducam IMX477 model which has different mounting hole distance dimensions
+
+4:36 PM
+
+Still working on the general shape, figuring out where parts are
+
+The full sized Pi is pretty damn big... which unfortunately messes up the original aspect ratio of the camera (better fit for Pi Zero) the other thing is SketchUp is really limiting of a program for organic design (curves) this is also one of those cases where you might even bust out some clay and shape it by hand, 3D scan it into a program but again goes back to complex curves
+
+I need to actually learn a real 3D modeling program like Fusion
+
+Ultimately for this camera and time I'll just settle on something
+
+In the end I end up liking it anyway but yeah
+
+5:12 PM
+
+Faaahhhhhhh
+
+Yeah I'm stuck right now, I can't extrude this thing
+
+<img src="./devlog-images/shell.JPG"/>
 
 ---
 
