@@ -16,6 +16,44 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/27/2026
+
+2:50 PM
+
+Man... my sleep pattern is f'd just woke up recently
+
+Been falling asleep around 5 AM which gave me an idea... I should start a print at like 8 AM then it can print all day and when I wake up it's there
+
+I am going to print the shells front-face down which will result in a nastier finish but it will be hours faster than printing it seam down due to the overhang support
+
+What I don't like about the HQ cam sensor is the square thing with a screw going through it to allow you to adjust the flange, it's something that has to be accessible somehow...
+
+So I will have to design this twist on/off ring so I can adjust the flange for specific lenses but then you don't immediately see it and think "oh that's a raspberry pi camera"
+
+It'll be a basic ring locking thing and also I'll design a wrench for the CS adapter thing as that thing sucks to hold onto with your fingers
+
+So yeah I'm gonna have to start over from the shells, work from the top-view horizontal cross section, extrude them, rotate the top/bottom to make it rounded then use scaling to squeeze it into a shape that looks ergonomic.
+
+2:57 PM
+
+Still trying to get going just got my caffeine just drinking an unflavored black tea Lipton you know, Lip my stockings Lip them
+
+3:21 PM
+
+Ugh... SketchUp pisses me off so much, it's because I'm using it for what it's not meant to do... it just takes time to learn Fusion and I want to get this done this weekend
+
+3:51 PM
+
+Alright I just manually made the shell myself it's easy enough of a geometry
+
+Yeah this is looking good
+
+<img src="./devlog-images/shell-design.JPG"/>
+
+
+
+---
+
 ### 11/26/2026
 
 1:49 PM
