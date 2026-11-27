@@ -78,6 +78,42 @@ I feel like this shit might be annoying to hold
 
 The sharp edges and also collects dirt from your hand
 
+4:42 PM
+
+I have to keep going I'm fighting sadness right now
+
+Need to make progress still a lot of work to do
+
+I don't really want to do this but I need to so when I'm at my new apt I can start taking photos again immediately
+
+4:45 PM
+
+I'm skipping the twist lock thing, will just have a hole for a flat head screw driver to go through
+
+I'm designing with M1.7*6 screws in mind
+
+5:05 PM
+
+Screw hole diameter is 0.05"
+
+Screw goes in 0.048" into front plate, I don't like this but need to with the clamp thing being exposed for flange adjustement (CS adapter rotation)
+
+5:15 PM
+ 
+I'm actually happy with how this ring thing turned out around the sensor, with the flathead screw hole it gives it character
+
+<img src="./devlog-images/camera-sensor-shroud.JPG"/>
+
+Let me put it back together briefly with the grey handles see how it looks with this front accent piece
+
+5:22 PM
+
+Ehh... idk I feel like I achieved the aspect ratio
+
+<img src="./devlog-images/aspect-ratio.JPG"/>
+
+
+
 ---
 
 ### 11/26/2026
