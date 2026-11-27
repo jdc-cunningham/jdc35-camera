@@ -64,6 +64,20 @@ Ehh whatever makes it weird, I do like the litte raised portion for the display
 
 Now I have to place all the electronics inside, design mounting holes and what not and the seam where the two halves come together, after that I have the grey grips and the ring locking thing around the RPi HQ cam sensor
 
+4:40 PM
+
+😭
+
+It's ugly as hell
+
+<img src="./devlog-images/ugly.JPG"/>
+
+The side grips are supposed to be inset/counter sunk into the body and these look thick but if they're not thick the plastic will break
+
+I feel like this shit might be annoying to hold
+
+The sharp edges and also collects dirt from your hand
+
 ---
 
 ### 11/26/2026
