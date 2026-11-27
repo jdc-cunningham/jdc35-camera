@@ -124,7 +124,19 @@ It's gonna be brutal cutting holes through that and trying to keep the mesh soli
 
 I'm probably going to regret going down this route (using this terrible topology shell)
 
+6:59 PM
 
+This is not gonna work... the back plate is even worse...
+
+I'll just redo it damn, it'll take too long for me to learn Fusion right now
+
+I'll start again tomorrow... maybe I'll continue idk
+
+I need to eat
+
+I think the simplest way to salve this is take the top down cross section, add a thickness to that and then redo the outer rounded corners
+
+I've only been up like 5-6 hours so far so I really shouldn't stop now
 
 ---
 
