@@ -138,6 +138,10 @@ I think the simplest way to salve this is take the top down cross section, add a
 
 I've only been up like 5-6 hours so far so I really shouldn't stop now
 
+9:39 PM
+
+Well I'm spent but I'll get it designed tomorrow and printed over the weekend
+
 ---
 
 ### 11/24/2026
