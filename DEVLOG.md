@@ -50,7 +50,19 @@ Yeah this is looking good
 
 <img src="./devlog-images/shell-design.JPG"/>
 
+4:14 PM
 
+Alright at this point I've got some shells to work with
+
+The back thumb/palm rest not sure if it's big enough but I guess shouldn't be a huge bump either since you have to move your thumb around
+
+Looks like this
+
+<img src="./devlog-images/shells.JPG"/>
+
+Ehh whatever makes it weird, I do like the litte raised portion for the display
+
+Now I have to place all the electronics inside, design mounting holes and what not and the seam where the two halves come together, after that I have the grey grips and the ring locking thing around the RPi HQ cam sensor
 
 ---
 
