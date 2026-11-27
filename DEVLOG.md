@@ -102,6 +102,28 @@ I'll have to uninstall reinstall it
 
 Got side tracked having to uninstall/reinstall Fusion, I need to do this though so I can do that shell extrusion.
 
+5:51 PM
+
+I opened up JDC34 Camera's assembly to steal the tripod nut from it and man I felt proud/happy to see this thing I made.
+
+<img src="./devlog-images/jdc34.JPG"/>
+
+That was more complicated than this yellow camera
+
+6:46 PM
+
+I did succeed in using Fusion to create a shell but the cost fahhhhh
+
+<img src="./devlog-images/topology-gore.JPG"/>
+
+I've seen these in memes these topology gore, now here I am
+
+It's gonna be brutal cutting holes through that and trying to keep the mesh solid
+
+6:52 Pm
+
+I'm probably going to regret going down this route (using this terrible topology shell)
+
 
 
 ---
