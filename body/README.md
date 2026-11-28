@@ -8,11 +8,16 @@
 
 # Dimensions
 
-Width: 5.8"
+- width: 5.8"
+- height: 2.7"
+- thickness: 3.6"
 
-Height: 2.7"
+# Print times
 
-Thickness: 3.6"
+- front plate: 15 hrs 26 mins
+- back plate: 11 hrs 13 mins
+- left grip: 53 mins
+- right grip: 2 hrs 36 mins
 
 # Design
 

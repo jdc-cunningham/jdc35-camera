@@ -263,6 +263,14 @@ My hand hurts too from holding the mouse/modeling
 
 Alright I need a break but the parts are all modeled and screws aligned
 
+11:49 PM
+
+Alright at this point I am able to print, I'm not sure how long I'll be up but I'll definitely start printing before I go to sleep
+
+Damn yeah the front plate takes 15 hrs 26 minutes
+
+Back plate is 11 hrs 13 minutes
+
 
 
 ---
