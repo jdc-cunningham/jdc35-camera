@@ -253,6 +253,18 @@ Omg... I'm kind of regretting these external grip things... they need so many sc
 
 They could just be glued in but then it'll suck if you want to take the camera apart
 
+11:27 PM
+
+I see the light, damn I haven't eaten yet
+
+My hand hurts too from holding the mouse/modeling
+
+11:35 PM
+
+Alright I need a break but the parts are all modeled and screws aligned
+
+
+
 ---
 
 ### 11/26/2026
