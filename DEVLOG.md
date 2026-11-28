@@ -7,8 +7,8 @@
   - [x] shutter button
   - [x] back push button
   - [x] power button
-  - [ ] design body
-    - [ ] make screw pegs thicker
+  - [x] design body
+    - [x] make screw pegs thicker
 
 - [ ] make wrench for C-CS adapter
 
@@ -270,8 +270,6 @@ Alright at this point I am able to print, I'm not sure how long I'll be up but I
 Damn yeah the front plate takes 15 hrs 26 minutes
 
 Back plate is 11 hrs 13 minutes
-
-
 
 ---
 

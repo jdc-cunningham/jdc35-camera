@@ -2,4 +2,4 @@
 
 In development
 
-<img src="./devlog-images/cam-screws.JPG"/>
+<img src="./body/front-iso.JPG"/>
