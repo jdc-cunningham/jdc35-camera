@@ -112,6 +112,69 @@ Ehh... idk I feel like I achieved the aspect ratio
 
 <img src="./devlog-images/aspect-ratio.JPG"/>
 
+6:30 PM
+
+This actually is looking nice
+
+<img src="./devlog-images/shadow.JPG"/>
+
+Apply smoothening and shadow
+
+The side handles are probably still too thick but it is not easy to inset that and I don't want to deal with it ha.
+
+This will be another one off camera
+
+6:48 PM
+
+Alright did a quick coffee break
+
+I still have a ways to go... I have to reposition the charger so the wrist strap has a place to go.
+
+Fuck SketchUp is lagging already damn it
+
+The lag is bad too like 5 second wait kind of bad
+
+Damn I lost some parts from quitting SketchUp but they're already modeled
+
+Anyway I have to:
+
+- reposition charger
+- add wrist strap
+- add mounting holes for RPi
+- add battery holder
+- add holder for charger
+- back button in
+- power button in
+- seam design
+- screw design for seam
+- screw design for grey side grips
+
+Yeah let's get to it
+
+7:15 PM
+
+21.5 deg
+
+7:32 PM
+
+Making progress, need to find a washer for the push button menu back button
+
+7:49 PM
+
+Damn this is brutal but I have to finish this design today
+
+8:09 PM
+
+This is what it's looking like
+
+<img src="./devlog-images/pan-gif.gif"/>
+
+The buttons were positioned that way primarily due to the physical properties of the button eg. the back part overlapping inside with nearby components
+
+Still I think it looks good, has symmetry
+
+I might make the handles black idk... ehh I'll keep it gray for now at least that's not a huge piece to reprint if I want to change colors
+
 
 
 ---
