@@ -175,7 +175,83 @@ Still I think it looks good, has symmetry
 
 I might make the handles black idk... ehh I'll keep it gray for now at least that's not a huge piece to reprint if I want to change colors
 
+8:16 PM
 
+Alright keep it going at this point just need to do screws
+
+8:25 PM
+
+I am a being aware of this decision... the battery is kind of just floating
+
+Which in theory allows a user to use whatever battery they can fit in there
+
+But also it's just a PITA to design a battery holder with the irregular slope handle
+
+Mesh wise I don't want to screw this up
+
+The reason I'm thinking about it is I don't want this camera to rattle with a loose battery
+
+I'll make a basic U shape thing at least
+
+8:40 PM
+
+Ehh no that f's up the mesh
+
+8:51 PM
+
+FAHHHHHHHH
+
+Alright I might be done with electronic component mounting to the shells
+
+I'm working on the seam now with the screw holes and screw holders for that
+
+9:10 PM
+
+FUHHHHH the back button is too long, it runs into the ethernet/USB ports of the RPi
+
+9:20 PM
+
+Alright so initially I just extended the body to accomodate the button
+
+But actually it seems it'll hurt to push these buttons
+
+So actually I guess I'll just go pure touch screen
+
+Put the power button somewhere else
+
+I guess the power button can stay where it is
+
+9:32 PM
+
+Damn it I don't like that button being there lol
+
+But idk where else to put it...
+
+<img src="./devlog-images/power-button.JPG"/>
+
+Since it's right there it's like in a spot wehre you can't easily push it
+
+It seems to have a purpose being there, I've thought about putting it on the sides/top
+
+Maybe on the left side of the display but close to the left-hand grip...
+
+ughh... it's in a good spot it's out of the way of the thumb
+
+I thought about using a square button for a back button but they're so ugly... it made my green JDC34 camera look terrible having it on there
+
+<img src="./devlog-images/ugly-button.JPG"/>
+
+Ugh... yeah the issue is the dark part is almost the same height as the silver part... so you have to have the entire visible unless you come up with some kind of extension thing... that could be an option
+
+I did like the symmetry of the matching the power button
+
+Ugh... no I don't want to deal with another part to design, I also am still thinking the grip forces your palm to curl around the camera and having to bend your thumb inwards that much to push the back button often could be annoying/painful over time
+
+10:27 PM
+
+Omg... I'm kind of regretting these external grip things... they need so many screws to attach fahhhhh
+
+They could just be glued in but then it'll suck if you want to take the camera apart
 
 ---
 
