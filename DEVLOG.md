@@ -16,6 +16,24 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/28/2026
+
+3:43 AM
+
+Staying up to print also my sleep pattern has shifted forward
+
+I've only eaten my first meal so far
+
+I'm thinking about the menu system
+
+The main thing is how there isn't a dedicated back button and I don't have smooth scrolling. I pretty much just have a mouse through the touch screen with my current code.
+
+<img src="./devlog-images/menu-idea.JPG"/>
+
+So I'm borrowing ideas I've seen before like an up/down pagination thing with the pages in between
+
+---
+
 ### 11/27/2026
 
 2:50 PM
