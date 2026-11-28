@@ -14,7 +14,7 @@
 
 # Print times
 
-- front plate: 15 hrs 26 mins
+- front plate: 15 hrs 49 mins
 - back plate: 11 hrs 13 mins
 - left grip: 53 mins
 - right grip: 2 hrs 36 mins

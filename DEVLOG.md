@@ -32,6 +32,12 @@ The main thing is how there isn't a dedicated back button and I don't have smoot
 
 So I'm borrowing ideas I've seen before like an up/down pagination thing with the pages in between
 
+5:38 PM
+
+Damn the print failed 8 hours in
+
+It was a dumb idea on my part to print it that way anyway I need the seems to be perfect which means they can't be on the printer bed, mine sags/is irregular
+
 ---
 
 ### 11/27/2026
