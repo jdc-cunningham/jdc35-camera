@@ -38,6 +38,26 @@ Damn the print failed 8 hours in
 
 It was a dumb idea on my part to print it that way anyway I need the seems to be perfect which means they can't be on the printer bed, mine sags/is irregular
 
+7:22 PM
+
+I didn't really sleep well as I didn't fall asleep until sometime around 9 AM.
+
+Woke up near 4 PM
+
+I'm trying to stay up till tomorrow night so that's at least  24 hours straight
+
+I'm mentally burnt so I'm just chilling right now
+
+I'm going to start working on the software though, I've written a few menu systems before and I generally have a process I use now
+
+Until I have the physical hardware built I'm not as driven to work on it
+
+But I want to test this Thinkpad x220's battery life so I just unplugged it at 99% will see how long it lasts while I work on some code
+
+7:45 PM
+
+Going to work out of the pi itself via remote ssh extension on vs code
+
 ---
 
 ### 11/27/2026
