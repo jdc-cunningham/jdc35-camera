@@ -16,6 +16,16 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/30/2026
+
+12:31 AM
+
+I'm rendering the video now, it sucks the wifi isn't connecting
+
+I'll have to take it apart again... but I have to anyway because of course... the cheap charger gets hot AF and melts the hot glue... have a risk of it sinking into the body/not being able to connect to it again to charge so I'll fix that.
+
+---
+
 ### 11/29/2026
 
 4:12 PM
