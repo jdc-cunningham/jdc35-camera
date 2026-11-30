@@ -34,7 +34,11 @@ Got it fully assembled/wired, waiting for the right grey grip
 
 Going to update the design I have to move the two top screws since they run into the RPi
 
+10:10 PM
 
+Fahhh one of the downsides of not having ports exposed like this camera and JDC34, if the wifi won't auto connect on startup you're just f'd if you need to update the software or get files off of it.
+
+I need an auto connect to wifi script if it doesn't do it normally eg. the nmtui without user input
 
 ---
 
