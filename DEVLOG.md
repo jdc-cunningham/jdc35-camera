@@ -28,6 +28,8 @@ I'll have to take it apart again... but I have to anyway because of course... th
 
 Alright I added the wifi-watchdog service all AI code
 
+I just do not want to take this camera part again it's 14 screws
+
 ---
 
 ### 11/29/2026
