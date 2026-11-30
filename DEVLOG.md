@@ -24,6 +24,10 @@ I'm rendering the video now, it sucks the wifi isn't connecting
 
 I'll have to take it apart again... but I have to anyway because of course... the cheap charger gets hot AF and melts the hot glue... have a risk of it sinking into the body/not being able to connect to it again to charge so I'll fix that.
 
+1:19 AM
+
+Alright I added the wifi-watchdog service all AI code
+
 ---
 
 ### 11/29/2026
