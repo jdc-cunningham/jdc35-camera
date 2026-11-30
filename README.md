@@ -2,4 +2,4 @@
 
 In development
 
-<img src="./body/front-iso.JPG"/>
+<img src="./cam-with-lytar-lens.JPG"/>
