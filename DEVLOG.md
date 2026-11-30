@@ -16,6 +16,28 @@
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
 
+### 11/29/2026
+
+4:12 PM
+
+The back plate is almost done printing so I can do assembly while I print the side handles in grey.
+
+I got lucky nothing major really happened with the print, a couple of close calls. I did have to make adjustments to the nut holder for the tripod mount.
+
+5:23 PM
+
+I'm assembling the camera and wiring it up at this point
+
+6:34 PM
+
+Got it fully assembled/wired, waiting for the right grey grip
+
+Going to update the design I have to move the two top screws since they run into the RPi
+
+
+
+---
+
 ### 11/28/2026
 
 3:43 AM

@@ -26,3 +26,9 @@ Google SketchUp is the software used to model the electronic components and desi
 STL files are used for 3D printing. I use Cura as my slicer. All the parts are printed with PLA.
 
 Units are in inches.
+
+# Screws
+
+Use M1.7*6 screws when you need a big screw head like for the HQ cam sensor or the Pi itself.
+
+M1.4*5 is used elsewhere like the front/back plate seem joining or side grips (grey).
