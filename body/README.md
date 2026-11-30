@@ -6,11 +6,12 @@
 
 <img src="./exploded.JPG"/>
 
-# Dimensions
+# Dimensions and specs
 
 - width: 5.8"
 - height: 2.7"
 - thickness: 3.6"
+- weight: 10 oz assembled without lens
 
 # Print times
 
