@@ -10,11 +10,33 @@
   - [x] design body
     - [x] make screw pegs thicker
 
-- [ ] make wrench for C-CS adapter
+- [ ] make wrench for C-CS adapter (not needed, exposed can twist by hand)
 
 - [ ] black and white software filter
 
 - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
+
+### 12/01/2026
+
+11:41 PM
+
+I went to my new apartment today, I walked around. I felt alive you know... it's in a "city" but not as busy as like NYC.
+
+I just saw a bunch of people walking around and yeah. I'm excited to do photography again.
+
+I've been slow, beat lately... also have to focus at work.
+
+I'm going to start working on the software for this camera now... a lot of it will be borrowed from past cameras
+
+It will be different in that it is touchscreen driven so there has to be a back button always that you can click
+
+I also want a splash screen with the camera specs kind of like neofetch/fastfetch although I don't have a logo in mind
+
+I'm going to make the UI yellow to stick to the camera body like how the Windows Phone tiles matched the color of the phone
+
+I'm not doing anything serious right now, just going to start laying out files using class-based hierarchy
+
+---
 
 ### 11/30/2026
 
