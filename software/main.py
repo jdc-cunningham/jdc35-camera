@@ -4,17 +4,13 @@
 
 import cv2
 import numpy as np
+from menu.menu import gen_splash_screen
 
 # setup GUI window
 window_name = "OpenCV GUI"
 window_width = 640
 window_height = 480
-img = np.zeros((480, 640, 3), dtype=np.uint8)
-img.fill(255)
-boot_scene = img
-font = cv2.FONT_HERSHEY_SIMPLEX
-cv2.putText(img, 'Hello World!', (170, 240), font, 2, (0, 0, 0), 2, cv2.LINE_AA)
-
+boot_scene = gen_splash_screen()
 
 # mouse callback
 def on_mouse(event, x, y, flags, param):

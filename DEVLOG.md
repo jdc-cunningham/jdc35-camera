@@ -12,9 +12,11 @@
 
 - [ ] make wrench for C-CS adapter (not needed, exposed can twist by hand)
 
-- [ ] black and white software filter
-
-- [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
+- [ ] software
+  - [ ] black and white software filter
+  - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
+  - [ ] battery profiler
+  - [ ] bluetooth or WP to transfer files to phone
 
 ### 12/01/2026
 
