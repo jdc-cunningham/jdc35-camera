@@ -59,8 +59,16 @@ class BootScreen(Screen):
     self.started = time.time()
     self.next_screen = next_screen or HomeScreen # class to show after booting
     self.still, self.background = self.prepare_boot_chan(self.draw())
+    self.updates = 0
 
   def update(self):
+    # App calls update() then shows render(), so by the 2nd update the splash
+    # has been on screen once. Start the camera then: it takes a moment and
+    # blocks the loop, but the splash is already showing.
+    self.updates += 1
+    if self.updates == 2:
+      self.app.camera.start_streaming()
+
     if time.time() - self.started >= self.DURATION_S:
       return self.next_screen(self.app)
 

@@ -12,5 +12,9 @@ xinput set-prop 6 "Coordinate Transformation Matrix" 0 -1 1 1 0 0 0 0 1
 # hide mouse cursor
 unclutter -idle 0 -jitter 2 -root &
 
-# start GUI
-openbox --config-file ~/.config/openbox/rc.xml --startup /home/pi/jdc35-camera/software/main.py
+# start GUI: openbox in the background, the app in the foreground. When the
+# app exits (or crashes) the X session ends, so systemd restarts everything
+# (see jdc35-camera.service). With main.py as openbox's --startup instead, a
+# crash would leave openbox running on a blank screen.
+openbox --config-file ~/.config/openbox/rc.xml &
+exec python /home/pi/jdc35-camera/software/main.py

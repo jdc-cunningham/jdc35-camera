@@ -29,6 +29,9 @@ class FakeCamera(CameraSettings):
       np.tile(gradient[::-1], (480, 1))
     ])
 
+  def start_streaming(self):
+    pass # nothing to start; same call as Camera so BootScreen works in dev
+
   # same contract as Camera: waits for the next frame (~30 fps) and returns a
   # new 640x480 BGR array the screen may draw on
   def get_preview_frame(self):

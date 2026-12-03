@@ -92,7 +92,8 @@ class Camera(CameraSettings):
     self.scaler_crop = self.full_frame
 
     self.apply_settings()
-    self.start_streaming()
+    # not started here: BootScreen calls start_streaming() once the splash is
+    # on screen, so the slow camera start-up can't delay the splash
 
   # blocks until the next frame arrives, which paces the display loop to the
   # camera frame rate; returns a 640x480 BGR array ready for cv2.imshow
@@ -291,6 +292,9 @@ class Camera(CameraSettings):
       f"temp={md.get('ColourTemperature')} crop={md.get('ScalerCrop')}"
     )
 
+  # called once, by BootScreen after the splash has been drawn
   def start_streaming(self):
+    if self.picam2.started:
+      return
     self.picam2.configure(self.video_config_1x)
     self.picam2.start()

@@ -20,7 +20,19 @@ Run the following:
 - `$.install-deps.sh`
 - `$sudo xinit ./openbox` (for dev)
 
-Later the openbox above will be called by systemd
+## Start on boot (systemd)
+
+`jdc35-camera.service` runs the same `xinit ./openbox` at boot as root and restarts it if the app exits or crashes.
+
+- `$sudo cp jdc35-camera.service /etc/systemd/system/`
+- `$sudo systemctl daemon-reload`
+- `$sudo systemctl enable --now jdc35-camera`
+
+Then:
+
+- `$sudo systemctl stop jdc35-camera` before running `sudo xinit ./openbox` by hand
+- `$sudo systemctl restart jdc35-camera` after pulling new code
+- `$journalctl -u jdc35-camera -f` to see the app's output and errors
 
 # Developing without the physical camera
 

@@ -1,0 +1,38 @@
+# Starts the camera UI at boot: X on the display -> openbox script -> main.py
+# Same as running `sudo xinit ./openbox` by hand, but restarted if it exits.
+#
+# Install on the Pi:
+#   sudo cp /home/pi/jdc35-camera/software/jdc35-camera.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now jdc35-camera
+#
+# Useful:
+#   sudo systemctl stop jdc35-camera      stop it (e.g. to run it by hand for dev)
+#   sudo systemctl restart jdc35-camera   after pulling new code
+#   journalctl -u jdc35-camera -f         live log (print() output, errors)
+
+[Unit]
+Description=JDC35 camera UI
+After=systemd-user-sessions.service
+# X takes over tty1, so don't also run a login prompt there
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+Type=simple
+# root, like `sudo xinit`: needed for X on the console and GPIO, and it keeps
+# the same file owner for the database/photos as when run by hand
+User=root
+WorkingDirectory=/home/pi/jdc35-camera/software
+ExecStart=/usr/bin/xinit /home/pi/jdc35-camera/software/openbox -- :0 vt1 -keeptty -nolisten tcp
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Restart=always
+RestartSec=3
+# python print() shows up in journalctl immediately instead of being buffered
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
