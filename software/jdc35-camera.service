@@ -26,6 +26,10 @@ User=root
 WorkingDirectory=/home/pi/jdc35-camera/software
 ExecStart=/usr/bin/xinit /home/pi/jdc35-camera/software/openbox -- :0 vt1 -keeptty -nolisten tcp
 StandardInput=tty
+# X needs the tty as input, but output (print, errors, tracebacks) goes to the
+# journal; otherwise it would go to tty1, hidden behind X
+StandardOutput=journal
+StandardError=journal
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes

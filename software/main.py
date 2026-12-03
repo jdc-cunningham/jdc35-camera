@@ -2,9 +2,16 @@
 
 # On the Pi. For developing on a PC without the camera hardware, use dev.py.
 
+import faulthandler
 import queue
+import signal
 import sys
 from camera.camera import Camera
+
+# Debugging a frozen UI: `sudo pkill -USR1 -f main.py` prints where every
+# thread is right now (file + line) to the log, without stopping the app.
+# See it with `journalctl -u jdc35-camera -n 80`
+faulthandler.register(signal.SIGUSR1, all_threads=True)
 from gallery.thumbnails import ThumbnailService
 from interface.button import Button
 from ui.app import App
