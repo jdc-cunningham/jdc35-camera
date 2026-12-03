@@ -100,7 +100,10 @@ class Camera:
     )
 
     # full sensor area, e.g. (8, 16, 4056, 3040) on the IMX477 (not 0, 0)
-    self.scaler_crop = self.picam2.camera_properties['ScalerCropMaximum']
+    # ScalerCropMaximum isn't valid until the camera is configured (it gave
+    # (8, 16, 64, 64)), so use the sensor's fixed active area instead
+    self.full_frame = tuple(self.picam2.camera_properties['PixelArrayActiveAreas'][0])
+    self.scaler_crop = self.full_frame
 
     self.setup_iso()
     self.apply_settings()
@@ -192,7 +195,7 @@ class Camera:
   # set once on the running camera
   def apply_settings(self):
     manual = self.manual_controls()
-    full_frame = self.picam2.camera_properties['ScalerCropMaximum']
+    full_frame = self.full_frame
 
     # zoom is only a focus aid for the live preview; photos and video
     # recordings always use the full sensor
@@ -264,7 +267,7 @@ class Camera:
       self.zoom_level = 1
       self.pan_offset_x = 0
       self.pan_offset_y = 0
-      self.scaler_crop = self.picam2.camera_properties['ScalerCropMaximum']
+      self.scaler_crop = self.full_frame
 
     self.apply_settings()
 
