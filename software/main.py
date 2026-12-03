@@ -32,4 +32,5 @@ while True:
   except KeyboardInterrupt:
     break
 
+camera.wait_for_saves() # finish writing any photos still in progress
 cv2.destroyAllWindows()

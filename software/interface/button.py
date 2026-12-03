@@ -14,9 +14,15 @@ class Button:
     Thread(target=self.listen).start()
 
   def listen(self):
+    was_pressed = False
+
     while True:
-      if GPIO.input(4) == GPIO.HIGH:
+      pressed = GPIO.input(4) == GPIO.HIGH
+
+      # act once per press (up -> down), not repeatedly while held
+      if pressed and not was_pressed:
         self.state.shutter_button_pressed()
         print("SHUTTER")
 
-      time.sleep(0.1)
+      was_pressed = pressed
+      time.sleep(0.05)

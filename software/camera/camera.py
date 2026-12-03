@@ -1,7 +1,9 @@
 # http://github.com/raspberrypi/picamera2/blob/main/examples/mjpeg_server.py
 
 import cv2
+import queue
 import time
+from threading import Thread
 from libcamera import controls
 from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
@@ -21,10 +23,17 @@ class Camera:
     self.aperture = 0
     self.digital_aperture = False
     self.wb_mode = "Auto"
+    self.raw_enabled = False # also save a .dng (sensor data) next to the .jpg
+    self.bw_enabled = False # black and white preview, photos and video
     self.video_mode = False
     self.recording_video = False
     self.encoder = None
     self.video_frame = None
+
+    # photos waiting to be written to disk; each one holds ~37 MB (plus ~25 MB
+    # with RAW) in memory, so only 1 can wait while another is being saved
+    self.save_queue = queue.Queue(maxsize=1)
+    Thread(target=self.save_worker, daemon=True).start()
 
     self.shutter_speed_map = {
       125: "1/8000",
@@ -70,6 +79,13 @@ class Camera:
 
     self.photo_config = self.picam2.create_still_configuration(
       main={"size": self.picam2.sensor_resolution, "format":"RGB888"}
+    )
+
+    # same as photo_config plus the sensor's raw stream, used when RAW is on;
+    # kept separate because the extra full-res buffer costs a lot of memory
+    self.photo_raw_config = self.picam2.create_still_configuration(
+      main={"size": self.picam2.sensor_resolution, "format":"RGB888"},
+      raw={}
     )
 
     # full res 4056x3040
@@ -186,18 +202,28 @@ class Camera:
     return self.aperture # electronic
 
   def manual_controls(self):
+    common = {
+      "AwbMode": self.wb_modes[self.wb_mode],
+      # 0 = greyscale out of the ISP, so the preview is B&W too
+      "Saturation": 0.0 if self.bw_enabled else 1.0
+    }
+
     if self.auto_exposure:
-      return {
-        "AeEnable": True,
-        "AwbMode": self.wb_modes[self.wb_mode]
-      }
+      return {"AeEnable": True, **common}
 
     return {
       "AeEnable": False,
       "ExposureTime": self.exposure_time,
       "AnalogueGain": float(self.analogue_gain),
-      "AwbMode": self.wb_modes[self.wb_mode]
+      **common
     }
+
+  def toggle_raw(self):
+    self.raw_enabled = not self.raw_enabled
+
+  def toggle_bw(self):
+    self.bw_enabled = not self.bw_enabled
+    self.apply_settings()
 
   def set_auto_exposure(self, on):
     self.auto_exposure = on
@@ -213,7 +239,7 @@ class Camera:
     # a fixed ExposureTime/AnalogueGain overrides auto exposure, so drop any
     # leftover manual values from the configs when in auto
     if self.auto_exposure:
-      for config in (self.photo_config, self.video_config_1x, self.video_recording_config):
+      for config in (self.photo_config, self.photo_raw_config, self.video_config_1x, self.video_recording_config):
         config["controls"].pop("ExposureTime", None)
         config["controls"].pop("AnalogueGain", None)
 
@@ -221,6 +247,7 @@ class Camera:
     # recordings always use the full sensor
     self.video_config_1x["controls"].update(manual, ScalerCrop=self.scaler_crop)
     self.photo_config["controls"].update(manual, ScalerCrop=full_frame)
+    self.photo_raw_config["controls"].update(manual, ScalerCrop=full_frame)
     self.video_recording_config["controls"].update(manual, ScalerCrop=full_frame)
 
     self.picam2.set_controls({**manual, "ScalerCrop": self.scaler_crop})
@@ -325,18 +352,68 @@ class Camera:
     if self.shutter_delay_on:
       time.sleep(5)
 
-    img_path = base_path + str(time.time()).split(".")[0] + ".jpg"
+    file_base = base_path + str(time.time()).split(".")[0]
     # debug: compare requested settings against what the camera actually used
     self.log_metadata("preview", self.picam2.capture_metadata())
-    request = self.picam2.switch_mode_and_capture_request(self.photo_config)
-    array = request.make_array("main")
-    self.log_metadata("photo", request.get_metadata())
+
+    # capture only; copy the data out and release the camera buffers right
+    # away so the preview can carry on while the files are written
+    config = self.photo_raw_config if self.raw_enabled else self.photo_config
+    request = self.picam2.switch_mode_and_capture_request(config)
+    job = {
+      "file_base": file_base,
+      "array": request.make_array("main"),
+      "bw": self.bw_enabled,
+      "raw": None
+    }
+    metadata = request.get_metadata()
+    self.log_metadata("photo", metadata)
+
+    if self.raw_enabled:
+      job["raw"] = {
+        "buffer": request.make_buffer("raw"),
+        "metadata": metadata,
+        "config": request.config["raw"]
+      }
+
     request.release()
-    cv2.imwrite(img_path, array)
+
+    # blocks only if a previous photo is still waiting to be saved
+    self.save_queue.put(job)
+
+  # runs in the background thread so the shutter button frees up as soon as
+  # the frame is captured
+  def save_worker(self):
+    while True:
+      job = self.save_queue.get()
+      try:
+        self.save_photo(job)
+      except Exception as e:
+        print("photo save failed:", job["file_base"], e)
+      finally:
+        self.save_queue.task_done()
+
+  def save_photo(self, job):
+    if job["raw"]:
+      # raw sensor data is always colour; B&W only affects the .jpg
+      raw = job["raw"]
+      self.picam2.helpers.save_dng(raw["buffer"], raw["metadata"], raw["config"], job["file_base"] + ".dng")
+
+    array = job["array"]
+
+    if job["bw"]:
+      # ISP output is already grey; storing 1 channel makes the file smaller
+      array = cv2.cvtColor(array, cv2.COLOR_BGR2GRAY)
+
+    cv2.imwrite(job["file_base"] + ".jpg", array)
+
+  # call before exiting so photos still being saved aren't lost
+  def wait_for_saves(self):
+    self.save_queue.join()
 
   def log_metadata(self, label, md):
     print(
-      f"[{label}] set: ae={'auto' if self.auto_exposure else 'manual'} exp={self.exposure_time} gain={self.analogue_gain} wb={self.wb_mode} zoom={self.zoom_level}x | "
+      f"[{label}] set: ae={'auto' if self.auto_exposure else 'manual'} exp={self.exposure_time} gain={self.analogue_gain} wb={self.wb_mode} zoom={self.zoom_level}x raw={self.raw_enabled} bw={self.bw_enabled} | "
       f"actual: exp={md.get('ExposureTime')} gain={md.get('AnalogueGain')} "
       f"temp={md.get('ColourTemperature')} crop={md.get('ScalerCrop')}"
     )
