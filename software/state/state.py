@@ -10,4 +10,8 @@ class State:
 
   def shutter_button_pressed(self):
     self.shutter_pressed_time = int(time.time())
-    self.camera_active = True
+
+    if self.camera_active is not True:
+      self.camera_active = True
+    else:
+      self.camera.take_picture()

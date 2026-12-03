@@ -51,18 +51,19 @@ class Camera:
       1: 100,
       2: 200,
       4: 400,
-      6: 800,
-      12: 1600,
-      16: 3000
+      8: 800,
+      16: 1600,
+      22: 2200 # about the IMX477's max analogue gain (~22.26)
     }
 
     self.wb_modes = {
+      # ordered warm light -> cool light so UP/DOWN steps predictably
       "Auto": controls.AwbModeEnum.Auto,
-      "Dayl": controls.AwbModeEnum.Daylight,
-      "Clou": controls.AwbModeEnum.Cloudy,
+      "Tung": controls.AwbModeEnum.Tungsten,
       "Indo": controls.AwbModeEnum.Indoor,
       "Fluo": controls.AwbModeEnum.Fluorescent,
-      "Tung": controls.AwbModeEnum.Tungsten
+      "Dayl": controls.AwbModeEnum.Daylight,
+      "Clou": controls.AwbModeEnum.Cloudy
       # Custom
     }
 
@@ -286,8 +287,20 @@ class Camera:
       time.sleep(5)
 
     img_path = base_path + str(time.time()).split(".")[0] + ".jpg"
-    array = self.picam2.switch_mode_and_capture_array(self.photo_config, "main")
+    # debug: compare requested settings against what the camera actually used
+    self.log_metadata("preview", self.picam2.capture_metadata())
+    request = self.picam2.switch_mode_and_capture_request(self.photo_config)
+    array = request.make_array("main")
+    self.log_metadata("photo", request.get_metadata())
+    request.release()
     cv2.imwrite(img_path, array)
+
+  def log_metadata(self, label, md):
+    print(
+      f"[{label}] set: exp={self.exposure_time} gain={self.analogue_gain} wb={self.wb_mode} zoom={self.zoom_level}x | "
+      f"actual: exp={md.get('ExposureTime')} gain={md.get('AnalogueGain')} "
+      f"temp={md.get('ColourTemperature')} crop={md.get('ScalerCrop')}"
+    )
 
   def start_streaming(self):
     self.picam2.configure(self.video_config_1x)
