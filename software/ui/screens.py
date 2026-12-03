@@ -150,7 +150,7 @@ class PreviewScreen(Screen):
   # get_preview_frame() already waits for the next camera frame, so the loop
   # only needs to poll the GUI briefly
   frame_delay_ms = 1
-  IDLE_TIMEOUT_S = 10
+  IDLE_TIMEOUT_S = 60 # no taps / shutter presses for this long -> back to home
   SELF_TIMER_S = 5
   BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
 
