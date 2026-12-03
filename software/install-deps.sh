@@ -6,7 +6,7 @@ sudo apt install python3-picamera2
 sudo apt upgrade
 
 # set and activate venv
-python -m venv .jdc35-camera
+python3 -m venv --system-site-packages .jdc35-camera
 source .jdc35-camera/bin/activate
 python -m pip install -r requirements.txt
 

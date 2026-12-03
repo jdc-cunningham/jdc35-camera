@@ -2,11 +2,11 @@ import cv2
 import numpy as np
 
 class Menu:
-  def __init__(self, window_name, state, touch_interface):
+  def __init__(self, window_name, state, screen):
     self.font = cv2.FONT_HERSHEY_SIMPLEX
     self.state = state
     self.window_name = window_name
-    self.touch_interface = touch_interface
+    self.screen = screen
     self.boot_chan_path = "/home/pi/jdc35-camera/software/images/boot-chan-no-bg.png"
 
   def setup_window(self):
@@ -14,7 +14,7 @@ class Menu:
     window_height = 480
     cv2.namedWindow(self.window_name, cv2.WINDOW_NORMAL)
     cv2.setWindowProperty(self.window_name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN) # hide GUI window border and menu buttons
-    cv2.setMouseCallback(self.window_name, self.touch_interface.handle_touch)
+    cv2.setMouseCallback(self.window_name, self.screen.handle_touch)
 
   def apply_overlay(self, base_img, small_img_path, x_offset, y_offset):
     overlay_img = cv2.imread(small_img_path, -1)

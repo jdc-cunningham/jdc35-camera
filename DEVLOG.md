@@ -65,6 +65,10 @@ Okay I'll start with something simple:
 
 After that adding icons
 
+8:50 PM
+
+Dealing with an issue with RPi.GPIO works globally but not with venv
+
 ---
 
 ### 12/01/2026
