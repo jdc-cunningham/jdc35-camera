@@ -24,6 +24,19 @@
   - [ ] battery profiler
   - [ ] bluetooth or WP to transfer files to phone
 
+
+- [ ] DB for battery
+- [ ] DB also track files incrementally
+
+### 12/03/2026
+
+1:00 AM
+
+I'm just screwing around with claude code here
+My shit code's performance is noticeable so I had to reach out to AI senpai
+
+---
+
 ### 12/02/2026
 
 7:13 PM

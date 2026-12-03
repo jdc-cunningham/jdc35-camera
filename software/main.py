@@ -32,5 +32,7 @@ while True:
   except KeyboardInterrupt:
     break
 
+if camera.recording_video:
+  camera.stop_video_recording() # let ffmpeg finish the .mp4
 camera.wait_for_saves() # finish writing any photos still in progress
 cv2.destroyAllWindows()

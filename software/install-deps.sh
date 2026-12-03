@@ -3,6 +3,7 @@
 # OS update
 sudo apt update
 sudo apt install python3-picamera2
+sudo apt install -y ffmpeg # wraps recorded H.264 into .mp4 (picamera2 FfmpegOutput)
 sudo apt upgrade
 
 # set and activate venv

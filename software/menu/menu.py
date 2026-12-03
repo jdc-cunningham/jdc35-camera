@@ -13,6 +13,16 @@ class Menu:
     self.boot_chan_path = "/home/pi/jdc35-camera/software/images/boot-chan-no-bg.png"
     self.camera = camera
 
+    # TODO: animate boot-chan (rotate / scale up and down)
+    # - use cv2.getRotationMatrix2D(center, angle, scale) + cv2.warpAffine on
+    #   the RGBA image, not pure numpy (much slower on the Pi 3B)
+    # - pre-render the whole loop once at startup (e.g. 60 frames, blended
+    #   onto the background) and just cycle through them in get_menu_scene,
+    #   so each frame only costs the imshow
+    # - size the canvas for the largest angle/scale so corners don't clip
+    # - lower the menu waitKey (currently 50 ms) to ~33 ms while animating
+    #   for smoother motion
+
     # load the overlay once and pre-split it into colour and alpha
     overlay_img = cv2.imread(self.boot_chan_path, cv2.IMREAD_UNCHANGED)
     self.overlay_bgr = overlay_img[:, :, :3].astype(np.float32)
@@ -67,7 +77,8 @@ class Menu:
       return self.splash_scene
 
     if self.state.camera_active:
-      if int(time.time()) - self.state.shutter_pressed_time >= 10:
+      # keep the preview up for as long as a recording is running
+      if not self.camera.recording_video and int(time.time()) - self.state.shutter_pressed_time >= 10:
         self.state.camera_active = False
       else:
         return self.camera.get_preview_frame()

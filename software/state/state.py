@@ -13,5 +13,7 @@ class State:
 
     if self.camera_active is not True:
       self.camera_active = True
+    elif self.camera.video_mode:
+      self.camera.toggle_video_recording()
     else:
       self.camera.take_picture()

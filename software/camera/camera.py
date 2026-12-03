@@ -3,10 +3,11 @@
 import cv2
 import queue
 import time
-from threading import Thread
+from threading import Lock, Thread
 from libcamera import controls
 from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
+from picamera2.outputs import FfmpegOutput
 
 base_path = "/home/pi/jdc35-camera/software/camera/captured_media/"
 
@@ -25,10 +26,13 @@ class Camera:
     self.wb_mode = "Auto"
     self.raw_enabled = False # also save a .dng (sensor data) next to the .jpg
     self.bw_enabled = False # black and white preview, photos and video
-    self.video_mode = False
+    self.video_mode = False # shutter button starts/stops recording instead of taking photos
     self.recording_video = False
     self.encoder = None
-    self.video_frame = None
+
+    # held while switching camera modes and while grabbing a preview frame,
+    # so the display loop never asks for a stream the current mode doesn't have
+    self.mode_lock = Lock()
 
     # photos waiting to be written to disk; each one holds ~37 MB (plus ~25 MB
     # with RAW) in memory, so only 1 can wait while another is being saved
@@ -102,17 +106,19 @@ class Camera:
       buffer_count=4
     )
 
+    # main = 1080p for the H.264 encoder (YUV420 is what it takes natively);
+    # lores = small 16:9 copy for the on-screen preview while recording
     self.video_recording_config = self.picam2.create_video_configuration(
       main={
         "size": (1920, 1080),
-        "format":"RGB888"
+        "format": "YUV420"
       },
       lores={
-        "size": (640, 480),
+        "size": (640, 360),
         "format": "YUV420"
       },
       controls={
-        "FrameRate": 30 
+        "FrameRate": 30
       }
     )
 
@@ -127,9 +133,18 @@ class Camera:
     self.start_streaming()
 
   # blocks until the next frame arrives, which paces the display loop to the
-  # camera frame rate; returns a BGR array ready for cv2.imshow
+  # camera frame rate; returns a 640x480 BGR array ready for cv2.imshow
   def get_preview_frame(self):
-    return self.picam2.capture_array("main")
+    with self.mode_lock:
+      if not self.recording_video:
+        return self.picam2.capture_array("main")
+
+      # while recording, main is 1080p (too big to show on the Pi 3B), so
+      # show the small lores copy instead, letterboxed from 16:9 into 4:3
+      frame = self.yuv_to_bgr(self.picam2.capture_array("lores"))
+
+    pad = (480 - frame.shape[0]) // 2
+    return cv2.copyMakeBorder(frame, pad, 480 - frame.shape[0] - pad, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
 
   def update_white_balance(self, button):
     key_map = list(self.wb_modes)
@@ -243,14 +258,19 @@ class Camera:
         config["controls"].pop("ExposureTime", None)
         config["controls"].pop("AnalogueGain", None)
 
-    # zoom is only a focus aid for the live preview; photos and video
-    # recordings always use the full sensor
+    # zoom is only a focus aid for the live preview; photos always use the
+    # full sensor. Video gets no ScalerCrop at all: the 4:3 full frame would
+    # be squashed into 16:9, so let libcamera pick the default 16:9 crop
     self.video_config_1x["controls"].update(manual, ScalerCrop=self.scaler_crop)
     self.photo_config["controls"].update(manual, ScalerCrop=full_frame)
     self.photo_raw_config["controls"].update(manual, ScalerCrop=full_frame)
-    self.video_recording_config["controls"].update(manual, ScalerCrop=full_frame)
+    self.video_recording_config["controls"].update(manual)
+    self.video_recording_config["controls"].pop("ScalerCrop", None)
 
-    self.picam2.set_controls({**manual, "ScalerCrop": self.scaler_crop})
+    if self.recording_video:
+      self.picam2.set_controls(manual)
+    else:
+      self.picam2.set_controls({**manual, "ScalerCrop": self.scaler_crop})
 
   # ISO isn't really a thing picamera2 it's referred to as gain
   def setup_iso(self):
@@ -258,6 +278,9 @@ class Camera:
     self.analogue_gain = int(min_ag)
 
   def update_pan(self, direction):
+    if self.recording_video: # zoom/pan is preview-only, not while recording
+      return
+
     width = 0
     height = 0
     max_pan = 4 if self.zoom_level == 5 else 2
@@ -290,6 +313,9 @@ class Camera:
     self.apply_settings()
 
   def zoom_in(self):
+    if self.recording_video:
+      return
+
     if self.zoom_level == 1:
       self.zoom_level = 3
       self.pan_offset_x = 1
@@ -305,6 +331,9 @@ class Camera:
     self.apply_settings()
 
   def zoom_out(self):
+    if self.recording_video:
+      return
+
     if self.zoom_level == 5:
       self.zoom_level = 3
       self.pan_offset_x = 1
@@ -320,33 +349,56 @@ class Camera:
 
   # https://forums.raspberrypi.com/viewtopic.php?t=366084#p2197540
   # https://github.com/raspberrypi/picamera2/blob/main/examples/yuv_to_rgb.py
-  def sample_video(self, np_arr):
+  def yuv_to_bgr(self, np_arr):
     return cv2.cvtColor(np_arr, cv2.COLOR_YUV420p2BGR)
 
-  def start_video_recording(self):
-    # self.picam2.stop_recording()
-    # self.picam2.configure(self.video_recording_config)
-    video_file_path = base_path + str(time.time()).split(".")[0] + ".h264"
-    encoder = H264Encoder(30000000, repeat=True)
-    self.picam2.start_recording(encoder, video_file_path)
-    self.recording_video = True
+  # for the future touch menu: switch the shutter button between photo/video
+  def toggle_video_mode(self):
+    if not self.recording_video:
+      self.video_mode = not self.video_mode
 
-    while (self.recording_video):
-      self.video_frame = self.sample_video(self.picam2.capture_array("lores"))
+  # called by the shutter button in video mode
+  def toggle_video_recording(self):
+    if self.recording_video:
+      self.stop_video_recording()
+    else:
+      self.start_video_recording()
+
+  # returns straight away; the hardware encoder and ffmpeg run in the
+  # background until stop_video_recording()
+  def start_video_recording(self):
+    video_file_path = base_path + str(time.time()).split(".")[0] + ".mp4"
+
+    # ffmpeg wraps the H.264 stream into .mp4 live (no re-encoding).
+    # Fragmented mp4 so a clip cut off by power loss still plays up to the
+    # last fragment; a normal mp4 is unplayable without its end index
+    output = FfmpegOutput(f"-movflags frag_keyframe+empty_moov {video_file_path}")
+    self.encoder = H264Encoder(10000000) # 10 Mbps is plenty for 1080p30
+
+    with self.mode_lock:
+      self.picam2.switch_mode(self.video_recording_config)
+      self.recording_video = True
+      self.picam2.start_encoder(self.encoder, output, name="main")
+
+    print("recording:", video_file_path)
 
   def stop_video_recording(self):
-    self.encoder.output.stop()
-    self.picam2.stop_encoder()
-    self.recording_video = False
+    with self.mode_lock:
+      self.picam2.stop_encoder() # also stops ffmpeg, which finishes the file
+      self.encoder = None
+      self.recording_video = False
+      self.picam2.switch_mode(self.video_config_1x)
+
+    print("recording stopped")
 
   def change_mode(self, mode):
-    if mode == "full":
-      self.picam2.switch_mode(self.photo_config)
-    elif mode == "video_recording":
-      self.picam2.stop_recording()
-      self.picam2.configure(self.video_recording_config)
-    else:
-      self.picam2.switch_mode(self.video_config_1x)
+    with self.mode_lock:
+      if mode == "full":
+        self.picam2.switch_mode(self.photo_config)
+      elif mode == "video_recording":
+        self.picam2.switch_mode(self.video_recording_config)
+      else:
+        self.picam2.switch_mode(self.video_config_1x)
 
   def take_picture(self):
     if self.shutter_delay_on:
@@ -359,7 +411,8 @@ class Camera:
     # capture only; copy the data out and release the camera buffers right
     # away so the preview can carry on while the files are written
     config = self.photo_raw_config if self.raw_enabled else self.photo_config
-    request = self.picam2.switch_mode_and_capture_request(config)
+    with self.mode_lock:
+      request = self.picam2.switch_mode_and_capture_request(config)
     job = {
       "file_base": file_base,
       "array": request.make_array("main"),
