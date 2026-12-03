@@ -13,10 +13,38 @@
 - [ ] make wrench for C-CS adapter (not needed, exposed can twist by hand)
 
 - [ ] software
+  - [ ] basic software
+    - [ ] splash screen
+    - [ ] home view
+      - [ ] lists images
+    - [ ] shutter engages camera passthrough
+    - [ ] back out to menu
   - [ ] black and white software filter
   - [ ] add specs to splash screen eg. Pi 3B 1GB, software version with github link
   - [ ] battery profiler
   - [ ] bluetooth or WP to transfer files to phone
+
+### 12/02/2026
+
+7:13 PM
+
+I'm feeling sad right now but we'll power through the pain
+
+S H I P P P P P I T T T T T T !!!
+
+I got the playlist from programmergrind lol, let's go
+
+7:16 PM
+
+This tiny ass display of the x220 is pissing me off lol
+
+I must adapt
+
+Actually I used to listen to this kind of music Kangluester for example
+
+
+
+---
 
 ### 12/01/2026
 

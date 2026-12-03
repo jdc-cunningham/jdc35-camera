@@ -4,30 +4,25 @@
 
 import cv2
 import numpy as np
-from menu.menu import gen_splash_screen
+import time
+from interface.screen import Touch
+from menu.menu import Menu
+from state.state import State
 
-# setup GUI window
-window_name = "OpenCV GUI"
-window_width = 640
-window_height = 480
-boot_scene = gen_splash_screen()
-
-# mouse callback
-def on_mouse(event, x, y, flags, param):
-  if event == cv2.EVENT_LBUTTONDOWN:
-    print("lb")
-
-# setup the window
-cv2.namedWindow(window_name, cv2.WINDOW_NORMAL)
-cv2.setWindowProperty(window_name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN) # hide GUI window border and menu buttons
-cv2.setMouseCallback(window_name, on_mouse)
-cv2.imshow(window_name, boot_scene)
+state = State()
+touch_interface = Touch()
+menu = Menu("OpenCV GUI", state, touch_interface)
+menu.setup_window()
 
 # render menu
 while True:
   try:
-    cv2.imshow(window_name, boot_scene)
+    cv2.imshow(menu.window_name, menu.get_menu_scene())
     cv2.waitKey(17)
+    
+    if state.booting:
+      time.sleep(3)
+      state.booting = False
   except KeyboardInterrupt:
     break
 
