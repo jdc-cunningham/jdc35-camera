@@ -42,7 +42,28 @@ I must adapt
 
 Actually I used to listen to this kind of music Kangluester for example
 
+8:03 PM
 
+Alright still going, so far we have a boot splash screen, 3 second wait, then next menu scene
+
+Need a basic menu differentiation, I haven't come up with a menu design yet for when the camera is not active
+
+I want to see the camera pass through from the shutter
+
+8:06 PM
+
+I had an idea where the character can pop up on any page
+
+You'd have icons for the menu, character can flip around/look at the icon pressed kind of thing
+
+8:11 PM
+
+Okay I'll start with something simple:
+
+- home screen
+- camera pass through
+
+After that adding icons
 
 ---
 
