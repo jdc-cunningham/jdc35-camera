@@ -17,6 +17,7 @@ class Camera:
     self.shutter_delay_on = False
     self.analogue_gain = 1
     self.exposure_time = 16666 # micro seconds
+    self.auto_exposure = True # camera picks shutter/gain until one is changed
     self.aperture = 0
     self.digital_aperture = False
     self.wb_mode = "Auto"
@@ -149,6 +150,7 @@ class Camera:
         gain_pos -= 1
 
     self.analogue_gain = key_map[gain_pos]
+    self.auto_exposure = False
     self.apply_settings()
 
   # this is JavaScript code but how to get these values
@@ -174,6 +176,7 @@ class Camera:
         iso_pos -= 1
 
     self.exposure_time = key_map[iso_pos]
+    self.auto_exposure = False
     self.apply_settings()
 
   def get_aperture_display(self):
@@ -183,6 +186,12 @@ class Camera:
     return self.aperture # electronic
 
   def manual_controls(self):
+    if self.auto_exposure:
+      return {
+        "AeEnable": True,
+        "AwbMode": self.wb_modes[self.wb_mode]
+      }
+
     return {
       "AeEnable": False,
       "ExposureTime": self.exposure_time,
@@ -190,12 +199,23 @@ class Camera:
       "AwbMode": self.wb_modes[self.wb_mode]
     }
 
+  def set_auto_exposure(self, on):
+    self.auto_exposure = on
+    self.apply_settings()
+
   # picamera2 re-applies a config's own "controls" on every configure/mode
   # switch, so the manual settings have to live in every config, not just be
   # set once on the running camera
   def apply_settings(self):
     manual = self.manual_controls()
     full_frame = self.full_frame
+
+    # a fixed ExposureTime/AnalogueGain overrides auto exposure, so drop any
+    # leftover manual values from the configs when in auto
+    if self.auto_exposure:
+      for config in (self.photo_config, self.video_config_1x, self.video_recording_config):
+        config["controls"].pop("ExposureTime", None)
+        config["controls"].pop("AnalogueGain", None)
 
     # zoom is only a focus aid for the live preview; photos and video
     # recordings always use the full sensor
@@ -316,7 +336,7 @@ class Camera:
 
   def log_metadata(self, label, md):
     print(
-      f"[{label}] set: exp={self.exposure_time} gain={self.analogue_gain} wb={self.wb_mode} zoom={self.zoom_level}x | "
+      f"[{label}] set: ae={'auto' if self.auto_exposure else 'manual'} exp={self.exposure_time} gain={self.analogue_gain} wb={self.wb_mode} zoom={self.zoom_level}x | "
       f"actual: exp={md.get('ExposureTime')} gain={md.get('AnalogueGain')} "
       f"temp={md.get('ColourTemperature')} crop={md.get('ScalerCrop')}"
     )
