@@ -400,10 +400,9 @@ class Camera:
       else:
         self.picam2.switch_mode(self.video_config_1x)
 
+  # the shutter delay (self-timer) is counted down by PreviewScreen so the
+  # preview keeps running; this always captures immediately
   def take_picture(self):
-    if self.shutter_delay_on:
-      time.sleep(5)
-
     file_base = base_path + str(time.time()).split(".")[0]
     # debug: compare requested settings against what the camera actually used
     self.log_metadata("preview", self.picam2.capture_metadata())
