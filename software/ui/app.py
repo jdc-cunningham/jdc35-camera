@@ -1,7 +1,7 @@
 import os
 import queue
-from ui.drawing import IMAGES_DIR, Overlay
-from ui.screens import BootScreen, BatteryProfileScreen
+from ui.drawing import IMAGES_DIR, Overlay, SwayAnimation
+from ui.screens import BOOT_CHAN_POS, BootScreen, BatteryProfileScreen
 
 # Owns the event queue, the current screen and the main loop. Where frames
 # go is up to the display (ui/display.py): the Pi's screen, a dev window on
@@ -16,16 +16,13 @@ class App:
     self.events = events
     self.display = None # set by attach_display()
 
-    # TODO: animate boot-chan (rotate / scale up and down)
-    # - use cv2.getRotationMatrix2D(center, angle, scale) + cv2.warpAffine on
-    #   the RGBA image, not pure numpy (much slower on the Pi 3B)
-    # - pre-render the whole loop once at startup (e.g. 60 frames, blended
-    #   onto the background) and just cycle through them in the screen's
-    #   render(), so each frame only costs the imshow
-    # - size the canvas for the largest angle/scale so corners don't clip
-    # - set that screen's frame_delay_ms to ~33 while animating for smoother
-    #   motion (static screens use 50)
+    # boot-chan, still (for screens drawn once) and swaying +-10 degrees on
+    # the boot and home screens. The sway frames are rendered once here in
+    # the background, not per screen, because HomeScreen is rebuilt on every
+    # visit; screens show her still until they're ready (~0.5 s on the Pi)
     self.boot_chan = Overlay(os.path.join(IMAGES_DIR, "boot-chan-no-bg.png"))
+    self.boot_chan_sway = SwayAnimation(self.boot_chan, *BOOT_CHAN_POS)
+    self.boot_chan_sway.start()
 
     self.screen = BootScreen(self, BatteryProfileScreen if battery_profile else None)
 

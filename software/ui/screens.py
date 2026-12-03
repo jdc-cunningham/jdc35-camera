@@ -1,7 +1,10 @@
 import cv2
 import time
+from battery import uptime
 from database import db
-from ui.drawing import SCREEN_W, YELLOW, WHITE, blank_screen, text
+from gallery import thumbnails
+from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, text
+from ui.widgets import TextButton, hit_test, outlined_text
 
 # Each screen owns its drawing, its input handling and its timers.
 #
@@ -10,6 +13,14 @@ from ui.drawing import SCREEN_W, YELLOW, WHITE, blank_screen, text
 #   render()      - return the image to show; must not change state
 #
 # Events are tuples: ("shutter",) or ("tap", x, y)
+#
+# Kept in one file so screens can link to each other without import cycles.
+
+MARGIN = 14
+TOP_Y = 34 # text baseline of the top row
+BOTTOM_Y = SCREEN_H - 14 # text baseline of the bottom row
+RED = (0, 0, 255)
+BOOT_CHAN_POS = (300, 150) # top-left of the 314x314 character image
 
 class Screen:
   frame_delay_ms = 50 # static screens don't need fast redraws
@@ -26,6 +37,19 @@ class Screen:
   def render(self):
     raise NotImplementedError
 
+  # for screens with boot-chan: `background` is the screen drawn without her.
+  # Returns (still image, background); render with with_boot_chan()
+  def prepare_boot_chan(self, background):
+    still = self.app.boot_chan.draw(background.copy(), *BOOT_CHAN_POS)
+    return still, background
+
+  # swaying once the animation frames are ready, the still image until then
+  def with_boot_chan(self, still, background):
+    sway = self.app.boot_chan_sway
+    if not sway.ready:
+      return still
+    return sway.draw(background.copy())
+
 
 class BootScreen(Screen):
   DURATION_S = 5
@@ -34,20 +58,19 @@ class BootScreen(Screen):
     super().__init__(app)
     self.started = time.time()
     self.next_screen = next_screen or HomeScreen # class to show after booting
-    self.image = self.draw()
+    self.still, self.background = self.prepare_boot_chan(self.draw())
 
   def update(self):
     if time.time() - self.started >= self.DURATION_S:
       return self.next_screen(self.app)
 
   def render(self):
-    return self.image
+    return self.with_boot_chan(self.still, self.background)
 
   # this could actually read from the output of /etc/os-release, inxi, uname, etc...
   # this is larping for now
   def draw(self):
     img = blank_screen()
-    self.app.boot_chan.draw(img, 300, 150)
 
     text(img, 'camera name:', (20, 30), color=YELLOW)
     text(img, 'JDC35', (190, 30))
@@ -64,81 +87,521 @@ class BootScreen(Screen):
     return img
 
 
+# Pages are opened with a back_to: a function that builds the screen "back"
+# returns to, so the same page works whether it was opened from home or from
+# the camera. e.g. SettingsScreen(app, back_to=HomeScreen)
+
 class HomeScreen(Screen):
+  ITEMS = [("camera", "camera"), ("gallery", "gallery"), ("settings", "settings"), ("menu", "menu")]
+
   def __init__(self, app):
     super().__init__(app)
-    self.image = self.draw()
+    self.still, self.background = self.prepare_boot_chan(self.draw())
+
+  def buttons(self):
+    return [
+      TextButton(key, label, (40, 120 + i * 62), scale=1.0)
+      for i, (key, label) in enumerate(self.ITEMS)
+    ]
 
   def handle(self, event):
     if event[0] == "shutter":
       return PreviewScreen(self.app)
 
-  def render(self):
-    return self.image
+    if event[0] != "tap":
+      return None
 
+    key = hit_test(self.buttons(), event[1], event[2])
+
+    if key == "camera":
+      return PreviewScreen(self.app)
+    if key == "gallery":
+      return GalleryScreen(self.app, back_to=HomeScreen)
+    if key == "settings":
+      return SettingsScreen(self.app, back_to=HomeScreen)
+    if key == "menu":
+      return MenuScreen(self.app, back_to=HomeScreen)
+
+  def render(self):
+    return self.with_boot_chan(self.still, self.background)
+
+  # everything except boot-chan, drawn once
   def draw(self):
     img = blank_screen()
-    text(img, 'Home Menu', (20, 40), scale=1.5, color=YELLOW)
-    self.app.boot_chan.draw(img, 300, 150)
+    TextButton(None, "JDC35", (MARGIN, TOP_Y + 6), scale=1.2, color=YELLOW).draw(img)
+    for button in self.buttons():
+      button.draw(img)
     return img
 
 
+# Live view with the OSD:
+#
+#   menu                                  batt: 4hrs
+#   (back                                         3x   while zoomed)
+#
+#                          auto              (SS / ISO only)
+#                 <      SS 1/60      >      (only while adjusting)
+#   AWB    SS 1/60               ISO 100        settings
+#
+# Tap AWB / SS / ISO to adjust it with < and >; tap it again (or the image)
+# to close. SS and ISO share auto exposure: the first < or > switches to
+# manual, the "auto" button switches back.
 class PreviewScreen(Screen):
   # get_preview_frame() already waits for the next camera frame, so the loop
   # only needs to poll the GUI briefly
   frame_delay_ms = 1
   IDLE_TIMEOUT_S = 10
   SELF_TIMER_S = 5
+  BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
+
+  ADJUSTABLE = ("wb", "ss", "iso")
 
   def __init__(self, app):
     super().__init__(app)
     self.camera = app.camera
     self.last_activity = time.time()
     self.self_timer_fires_at = None # set while the shutter delay counts down
+    self.adjusting = None # "wb" / "ss" / "iso" while its < > picker is open
+    self.battery_text = uptime.remaining_display()
+    self.battery_checked = time.time()
+
+  # rebuilt on every use because the labels change with the settings
+  def osd_buttons(self):
+    c = self.camera
+    # while zoomed, top left steps back out (5x -> 3x -> 1x) instead of "menu"
+    top_left = TextButton("zoom_out", "back", (MARGIN, TOP_Y)) if c.zoom_level > 1 else TextButton("menu", "menu", (MARGIN, TOP_Y))
+
+    buttons = [
+      top_left,
+      TextButton("wb", c.white_balance_display(), (MARGIN, BOTTOM_Y)),
+      TextButton("ss", c.shutter_speed_display(), (150, BOTTOM_Y)),
+      TextButton("iso", c.iso_display(), (465, BOTTOM_Y), align="right"),
+      TextButton("settings", "settings", (SCREEN_W - MARGIN, BOTTOM_Y), align="right"),
+    ]
+
+    if self.adjusting:
+      picker_y = BOTTOM_Y - 70
+      buttons += [
+        TextButton("down", "<", (SCREEN_W // 2 - 170, picker_y), align="center", scale=1.6, thickness=3, padding=24),
+        TextButton("up", ">", (SCREEN_W // 2 + 170, picker_y), align="center", scale=1.6, thickness=3, padding=24),
+      ]
+
+      # shutter speed and ISO share auto exposure; the first < or > leaves auto
+      if self.adjusting in ("ss", "iso"):
+        buttons.append(TextButton("auto", "auto", (SCREEN_W // 2, picker_y - 60), align="center", padding=18))
+
+    return buttons
+
+  def setting_display(self, key):
+    c = self.camera
+    return {"wb": c.white_balance_display, "ss": c.shutter_speed_display, "iso": c.iso_display}[key]()
+
+  def step_setting(self, key, delta):
+    c = self.camera
+    {"wb": c.step_white_balance, "ss": c.step_shutter_speed, "iso": c.step_iso}[key](delta)
 
   def handle(self, event):
     self.last_activity = time.time()
 
     if event[0] == "shutter":
-      if self.camera.video_mode:
-        self.camera.toggle_video_recording()
-      elif self.camera.shutter_delay_on:
-        # counted down in update() so the preview keeps running meanwhile
-        if self.self_timer_fires_at is None:
-          self.self_timer_fires_at = time.time() + self.SELF_TIMER_S
-      else:
-        self.camera.take_picture()
+      self.adjusting = None
+      self.press_shutter()
+      return None
 
-  def update(self):
-    if self.self_timer_fires_at is not None and time.time() >= self.self_timer_fires_at:
-      self.self_timer_fires_at = None
-      self.last_activity = time.time()
+    if event[0] == "tap":
+      key = hit_test(self.osd_buttons(), event[1], event[2])
+
+      if key == "menu":
+        return MenuScreen(self.app, back_to=PreviewScreen)
+      if key == "settings":
+        return SettingsScreen(self.app, back_to=PreviewScreen)
+      if key == "zoom_out":
+        self.camera.zoom_out()
+      elif key in ("down", "up"):
+        self.step_setting(self.adjusting, -1 if key == "down" else 1)
+      elif key == "auto":
+        self.camera.set_auto_exposure(True)
+      elif key in self.ADJUSTABLE:
+        self.adjusting = None if key == self.adjusting else key # tap again to close
+      elif self.adjusting:
+        self.adjusting = None # tapping the image closes the picker
+      else:
+        self.tap_image(event[1], event[2])
+
+  # Tapping the image (not an OSD button):
+  #   centre 60% (20%-80% across and down) -> zoom in, 1x -> 3x -> 5x
+  #   outer 20% bands                       -> pan that way when zoomed;
+  #                                            corners pan diagonally
+  #
+  #   +-----+-----------------+-----+
+  #   | ↖   |       ↑         |   ↗ |   20%
+  #   +-----+-----------------+-----+
+  #   |  ←  |      zoom       |  →  |   60%
+  #   +-----+-----------------+-----+
+  #   | ↙   |       ↓         |   ↘ |   20%
+  #   +-----+-----------------+-----+
+  EDGE = 0.2
+
+  def tap_image(self, x, y):
+    dx = -1 if x < SCREEN_W * self.EDGE else (1 if x > SCREEN_W * (1 - self.EDGE) else 0)
+    dy = -1 if y < SCREEN_H * self.EDGE else (1 if y > SCREEN_H * (1 - self.EDGE) else 0)
+
+    if dx == 0 and dy == 0:
+      self.camera.zoom_in()
+    else:
+      self.camera.pan(dx, dy) # does nothing at 1x
+
+  def press_shutter(self):
+    if self.camera.video_mode:
+      if not self.camera.recording_video:
+        self.camera.reset_zoom() # recordings are never zoomed; don't show a stale 3x
+      self.camera.toggle_video_recording()
+    elif self.camera.shutter_delay_on:
+      # counted down in update() so the preview keeps running meanwhile
+      if self.self_timer_fires_at is None:
+        self.self_timer_fires_at = time.time() + self.SELF_TIMER_S
+    else:
       self.camera.take_picture()
 
-    busy = self.camera.recording_video or self.self_timer_fires_at is not None
+  def update(self):
+    now = time.time()
 
-    if not busy and time.time() - self.last_activity >= self.IDLE_TIMEOUT_S:
+    if now - self.battery_checked >= self.BATTERY_REFRESH_S:
+      self.battery_text = uptime.remaining_display()
+      self.battery_checked = now
+
+    if self.self_timer_fires_at is not None and now >= self.self_timer_fires_at:
+      self.self_timer_fires_at = None
+      self.last_activity = now
+      self.camera.take_picture()
+
+    busy = self.camera.recording_video or self.self_timer_fires_at is not None or self.adjusting
+
+    if not busy and now - self.last_activity >= self.IDLE_TIMEOUT_S:
+      self.camera.reset_zoom() # next time the camera opens at 1x
       return HomeScreen(self.app)
 
   def render(self):
     frame = self.camera.get_preview_frame()
 
+    for button in self.osd_buttons():
+      selected = button.key == self.adjusting or (button.key == "auto" and self.camera.auto_exposure)
+      button.draw(frame, YELLOW if selected else None)
+
+    # top right: zoom level while zoomed, battery otherwise
+    if self.camera.zoom_level > 1:
+      TextButton(None, self.camera.zoom_display(), (SCREEN_W - MARGIN, TOP_Y), align="right", color=YELLOW).draw(frame)
+    else:
+      TextButton(None, self.battery_text, (SCREEN_W - MARGIN, TOP_Y), align="right").draw(frame)
+
+    if self.adjusting:
+      value = self.setting_display(self.adjusting)
+      TextButton(None, value, (SCREEN_W // 2, BOTTOM_Y - 70), align="center", scale=1.0, color=YELLOW).draw(frame)
+
+    # top centre: recording / video mode indicator
+    if self.camera.recording_video:
+      self.draw_recording(frame)
+    elif self.camera.video_mode:
+      TextButton(None, "video", (SCREEN_W // 2, TOP_Y), align="center").draw(frame)
+
     if self.self_timer_fires_at is not None:
       remaining = max(1, int(self.self_timer_fires_at - time.time() + 0.999))
-      text(frame, str(remaining), (SCREEN_W // 2 - 20, 80), scale=2.5, color=WHITE, thickness=4)
-
-    if self.camera.recording_video:
-      cv2.circle(frame, (SCREEN_W - 30, 30), 10, (0, 0, 255), -1)
-      text(frame, 'REC', (SCREEN_W - 100, 40), scale=0.8, color=(0, 0, 255))
+      TextButton(None, str(remaining), (SCREEN_W // 2, SCREEN_H // 2 + 30), align="center", scale=3, thickness=5).draw(frame)
 
     return frame
+
+  # flashing red dot (on for half of each second) + elapsed time
+  #   ●  REC 01:23     (1:02:03 past an hour)
+  def draw_recording(self, frame):
+    elapsed = time.time() - (self.camera.recording_started_at or time.time())
+    minutes, seconds = divmod(int(elapsed), 60)
+    hours, minutes = divmod(minutes, 60)
+    clock = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+
+    label = TextButton(None, f"REC {clock}", (SCREEN_W // 2 + 12, TOP_Y), align="center", color=RED)
+    label.draw(frame)
+
+    if elapsed % 1 < 0.5:
+      dot_x = label.pos[0] - 20
+      cv2.circle(frame, (dot_x, TOP_Y - 9), 10, (0, 0, 0), -1) # outline, like the text
+      cv2.circle(frame, (dot_x, TOP_Y - 9), 8, RED, -1)
+
+
+# A title and a vertical list of tappable text items, with "back" top left.
+# Subclasses provide items() and select(key). The shutter button always goes
+# straight to the camera.
+class ListScreen(Screen):
+  TITLE = ""
+  ITEM_START_Y = 110
+  ITEM_SPACING = 58
+
+  def __init__(self, app, back_to=None):
+    super().__init__(app)
+    self.back_to = back_to or HomeScreen
+
+  def items(self):
+    return [] # [(key, label), ...]
+
+  def select(self, key):
+    return None # next screen or None
+
+  def back(self):
+    return self.back_to(self.app)
+
+  # for pages opened from this one: their "back" rebuilds this page,
+  # keeping where this page itself goes back to
+  def back_here(self):
+    return lambda app: type(self)(app, back_to=self.back_to)
+
+  def buttons(self):
+    buttons = [TextButton("back", "back", (MARGIN, TOP_Y))]
+    for i, (key, label) in enumerate(self.items()):
+      buttons.append(TextButton(key, label, (40, self.ITEM_START_Y + i * self.ITEM_SPACING), scale=0.9))
+    return buttons
+
+  def handle(self, event):
+    if event[0] == "shutter":
+      return PreviewScreen(self.app)
+
+    if event[0] == "tap":
+      key = hit_test(self.buttons(), event[1], event[2])
+      if key == "back":
+        return self.back()
+      if key is not None:
+        return self.select(key)
+
+  def render(self):
+    img = blank_screen()
+    TextButton(None, self.TITLE, (SCREEN_W // 2, TOP_Y), align="center", color=YELLOW).draw(img)
+    for button in self.buttons():
+      button.draw(img)
+    return img
+
+
+def on_off(value):
+  return "on" if value else "off"
+
+
+class MenuScreen(ListScreen):
+  TITLE = "menu"
+
+  def items(self):
+    c = self.app.camera
+    mode = "video" if c.video_mode else "photo"
+    if c.recording_video:
+      mode += " (recording)"
+
+    items = [
+      ("mode", f"mode: {mode}"),
+      ("gallery", "gallery"),
+    ]
+
+    # from the camera this is the way to the home screen (camera, gallery,
+    # settings, menu); not needed when this menu was opened from home
+    if self.back_to is not HomeScreen:
+      items.append(("home", "home"))
+
+    return items
+
+  def select(self, key):
+    if key == "mode":
+      self.app.camera.toggle_video_mode() # ignored while recording
+    elif key == "gallery":
+      return GalleryScreen(self.app, back_to=self.back_here())
+    elif key == "home":
+      return HomeScreen(self.app)
+
+
+class SettingsScreen(ListScreen):
+  TITLE = "settings"
+
+  def items(self):
+    c = self.app.camera
+    return [
+      ("raw", f"RAW (+jpg): {on_off(c.raw_enabled)}"),
+      ("bw", f"black & white: {on_off(c.bw_enabled)}"),
+      ("timer", f"self-timer (5s): {on_off(c.shutter_delay_on)}"),
+      ("profile", "battery profile (start fully charged)"),
+    ]
+
+  def select(self, key):
+    c = self.app.camera
+
+    if key == "raw":
+      c.toggle_raw()
+    elif key == "bw":
+      c.toggle_bw()
+    elif key == "timer":
+      c.toggle_shutter_delay()
+    elif key == "profile":
+      return BatteryProfileScreen(self.app) # shutter cancels it, back to home
+
+
+# 2x2 thumbnail grid, newest first, paged with < >
+#
+#   back           1/3            <   >
+#   [ thumb ]   [ thumb ]
+#   [ thumb ]   [ thumb ]
+class GalleryScreen(Screen):
+  GRID_X = (32, 32 + thumbnails.THUMB_W + 16)
+  GRID_Y = (48, 48 + thumbnails.THUMB_H + 10)
+
+  def __init__(self, app, page=0, back_to=None):
+    super().__init__(app)
+    self.back_to = back_to or HomeScreen
+    self.items = thumbnails.list_media()
+    self.pages = thumbnails.page_count(self.items)
+    self.page = min(page, self.pages - 1)
+    self.image = self.draw() # only redrawn when the page changes
+
+  def cells(self):
+    # (item, x, y) for each thumbnail on the current page
+    page_items = thumbnails.get_page(self.items, self.page)
+    positions = [(x, y) for y in self.GRID_Y for x in self.GRID_X]
+    return [(item, x, y) for item, (x, y) in zip(page_items, positions)]
+
+  def buttons(self):
+    return [
+      TextButton("back", "back", (MARGIN, TOP_Y)),
+      TextButton("prev", "<", (SCREEN_W - 90, TOP_Y), align="center", scale=1.0, padding=18),
+      TextButton("next", ">", (SCREEN_W - 30, TOP_Y), align="center", scale=1.0, padding=18),
+    ]
+
+  def handle(self, event):
+    if event[0] == "shutter":
+      return PreviewScreen(self.app)
+
+    if event[0] != "tap":
+      return None
+
+    x, y = event[1], event[2]
+    key = hit_test(self.buttons(), x, y)
+
+    if key == "back":
+      return self.back_to(self.app)
+    if key in ("prev", "next"):
+      new_page = max(0, min(self.pages - 1, self.page + (1 if key == "next" else -1)))
+      if new_page != self.page:
+        self.page = new_page
+        self.image = self.draw()
+      return None
+
+    for item, cx, cy in self.cells():
+      if cx <= x <= cx + thumbnails.THUMB_W and cy <= y <= cy + thumbnails.THUMB_H:
+        # the viewer's back returns to this gallery page with the same back_to
+        # (GalleryScreen clamps the page if a delete left it empty)
+        return ViewerScreen(self.app, item, lambda app: GalleryScreen(app, self.page, self.back_to))
+
+  def render(self):
+    return self.image
+
+  def draw(self):
+    img = blank_screen()
+
+    for button in self.buttons():
+      button.draw(img)
+
+    TextButton(None, f"{self.page + 1}/{self.pages}", (SCREEN_W // 2, TOP_Y), align="center", color=YELLOW).draw(img)
+
+    if not self.items:
+      TextButton(None, "no photos yet", (SCREEN_W // 2, SCREEN_H // 2), align="center").draw(img)
+      return img
+
+    w, h = thumbnails.THUMB_W, thumbnails.THUMB_H
+    for item, x, y in self.cells():
+      img[y:y+h, x:x+w] = thumbnails.load(item)
+      tag = "VIDEO" if item["kind"] == "video" else ("RAW" if item["raw"] else None)
+      if tag:
+        outlined_text(img, tag, (x + 8, y + 26), scale=0.6, color=YELLOW)
+
+    return img
+
+
+# one photo full screen (videos show their thumbnail; no playback yet)
+#
+#   back                          JDC35_0005
+#
+#                                     delete
+#
+# delete asks "delete JDC35_0005?  yes / no" first
+class ViewerScreen(Screen):
+  def __init__(self, app, item, back_to):
+    super().__init__(app)
+    self.item = item
+    self.back_to = back_to
+    self.confirming_delete = False
+    self.image = self.draw()
+
+  # the video being recorded right now is already in the gallery list;
+  # deleting it would pull the file out from under ffmpeg
+  def can_delete(self):
+    return not (self.item["kind"] == "video" and self.app.camera.recording_video)
+
+  def buttons(self):
+    if self.confirming_delete:
+      y = SCREEN_H // 2 + 50
+      return [
+        TextButton("yes", "yes", (SCREEN_W // 2 - 90, y), align="center", scale=1.1, color=RED, padding=24),
+        TextButton("no", "no", (SCREEN_W // 2 + 90, y), align="center", scale=1.1, padding=24),
+      ]
+
+    buttons = [TextButton("back", "back", (MARGIN, TOP_Y))]
+    if self.can_delete():
+      buttons.append(TextButton("delete", "delete", (SCREEN_W - MARGIN, BOTTOM_Y), align="right", color=RED))
+    return buttons
+
+  def handle(self, event):
+    if event[0] == "shutter":
+      return PreviewScreen(self.app)
+
+    if event[0] != "tap":
+      return None
+
+    key = hit_test(self.buttons(), event[1], event[2])
+
+    if key == "back":
+      return self.back_to(self.app)
+    if key == "delete":
+      self.confirming_delete = True
+    elif key == "yes" and self.can_delete():
+      thumbnails.delete_media(self.item)
+      return self.back_to(self.app)
+    elif self.confirming_delete:
+      self.confirming_delete = False # "no", or a tap anywhere else
+
+  def render(self):
+    if not self.confirming_delete:
+      return self.image
+
+    img = (self.image * 0.35).astype(self.image.dtype) # dim the photo behind the question
+    TextButton(None, f"delete {self.item['name']}?", (SCREEN_W // 2, SCREEN_H // 2 - 20), align="center", scale=1.0).draw(img)
+    for button in self.buttons():
+      button.draw(img)
+    return img
+
+  def draw(self):
+    img = thumbnails.load_for_screen(self.item)
+    note = None
+
+    if img is None:
+      img = thumbnails.fit(thumbnails.load(self.item), SCREEN_W, SCREEN_H)
+      note = "video playback not supported yet" if self.item["kind"] == "video" else "can't read this photo"
+
+    for button in self.buttons():
+      button.draw(img)
+    TextButton(None, self.item["name"], (SCREEN_W - MARGIN, TOP_Y), align="right", scale=0.6).draw(img)
+
+    if note:
+      TextButton(None, note, (SCREEN_W // 2, BOTTOM_Y), align="center", scale=0.7, color=YELLOW).draw(img)
+
+    return img
 
 
 # Battery life profile: alternates 1 min of live preview with 1 min of
 # preview off until the battery dies. Cron counts uptime minutes meanwhile,
 # and at the next boot battery/uptime.py stores the uptime reached as
-# max_uptime_minutes. Start fully charged with `python main.py --battery-profile`.
-# Pressing the shutter cancels the profile.
+# max_uptime_minutes. Start fully charged, from settings or with
+# `python main.py --battery-profile`. Pressing the shutter cancels it.
 class BatteryProfileScreen(Screen):
   PHASE_S = 60
 
@@ -174,4 +637,5 @@ class BatteryProfileScreen(Screen):
     phase = "preview on" if self.preview_on else "preview off"
     text(frame, f'battery profile: {phase}', (20, 40), color=YELLOW)
     text(frame, f'uptime: {self.uptime_min} min', (20, 75))
+    text(frame, 'shutter = cancel', (20, 110))
     return frame

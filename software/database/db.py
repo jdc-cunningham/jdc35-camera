@@ -1,3 +1,4 @@
+import os
 import sqlite3
 from paths import DB_PATH # next to captured_media/ so media and its records stay together
 
@@ -21,6 +22,7 @@ _initialized = False # table/defaults created once per process
 def connect():
   global _initialized
 
+  os.makedirs(os.path.dirname(DB_PATH), exist_ok=True) # first run: folder may not exist yet
   conn = sqlite3.connect(DB_PATH, timeout=5) # wait up to 5 s if cron holds the lock
   # WAL + FULL: every commit has reached the SD card before it returns, so a
   # power cut can't lose or corrupt a value (and can't reuse a media number)

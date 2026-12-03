@@ -1,6 +1,10 @@
 # About
 
-Menu system for JDC35
+Menu system for JDC35.
+
+This is vibe-coded, it started out manually written following my other cameras and the Pelicam camera software I started but didn't finish. The iteration of features is just so fast... I can test and experiment then dial it down to something more polished as I use it in the wild.
+
+All vibe-coded contributions have claude code in the commit messages.
 
 # Dependencies and setup
 
@@ -50,3 +54,5 @@ Will also need to switch to evdev since OpenCV won't provide the touch coordinat
 Initially I wrote the code by hand but later I used Claude Code to improve the code as the Pi 3B's slower performance made the bad code noticeable in terms of performance. Further I wanted to get this camera to a usable state quickly and I don't have a lot of time.
 
 I'm still doing things actively myself like the menu design but I've written a lot of this code already before in other repos.
+
+Nope we're full sending it lol, I want to get a functional camera as fast as possible then polish it

@@ -26,6 +26,30 @@ def boot():
 
   db.set_value(db.UPTIME_MINUTES, 0)
 
+# rough remaining minutes, or None until a profile has been run;
+# assumes the camera was booted on a full battery
+def remaining_minutes():
+  max_uptime = db.get_int(db.MAX_UPTIME_MINUTES)
+  if max_uptime == 0:
+    return None
+
+  return max(0, max_uptime - db.get_int(db.UPTIME_MINUTES))
+
+# OSD text, e.g. "batt: 4hrs", "batt: 2.5hrs", "batt: 45min", "batt: ?"
+def remaining_display():
+  minutes = remaining_minutes()
+
+  if minutes is None:
+    return "batt: ?" # no profile run yet
+
+  if minutes >= 600:
+    return f"batt: {round(minutes / 60)}hrs"
+
+  if minutes >= 60:
+    return f"batt: {minutes / 60:.1f}hrs".replace(".0hrs", "hrs")
+
+  return f"batt: {minutes}min"
+
 # rough remaining battery from uptime, or None until a profile has been run;
 # assumes the camera was booted on a full battery
 def remaining_percent():

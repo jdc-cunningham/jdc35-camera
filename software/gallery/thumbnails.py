@@ -19,21 +19,31 @@ NAME_RE = re.compile(r"^JDC35_(\d+)\.(jpg|mp4)$")
 def thumb_path(name):
   return os.path.join(THUMBNAIL_DIR, name + ".jpg")
 
-# scale to fit THUMB_W x THUMB_H keeping the aspect ratio, padded with black
-# (16:9 videos get bars top and bottom)
-def fit(img):
+# scale to fit out_w x out_h keeping the aspect ratio, padded with black
+# (16:9 videos get bars top and bottom). Also used by the full-screen viewer.
+def fit(img, out_w=THUMB_W, out_h=THUMB_H):
   if img.ndim == 2: # B&W photos are saved single channel
     img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
 
   h, w = img.shape[:2]
-  scale = min(THUMB_W / w, THUMB_H / h)
+  scale = min(out_w / w, out_h / h)
   new_w, new_h = max(1, int(w * scale)), max(1, int(h * scale))
-  small = cv2.resize(img, (new_w, new_h), interpolation=cv2.INTER_AREA)
+  interpolation = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+  small = cv2.resize(img, (new_w, new_h), interpolation=interpolation)
 
-  out = np.zeros((THUMB_H, THUMB_W, 3), dtype=np.uint8)
-  x, y = (THUMB_W - new_w) // 2, (THUMB_H - new_h) // 2
+  out = np.zeros((out_h, out_w, 3), dtype=np.uint8)
+  x, y = (out_w - new_w) // 2, (out_h - new_h) // 2
   out[y:y+new_h, x:x+new_w] = small
   return out
+
+# a photo sized for the 640x480 screen; libjpeg decodes at 1/4 size directly
+# (4056x3040 -> 1014x760), much faster than a full decode. None if unreadable
+def load_for_screen(item, out_w=640, out_h=480):
+  if item["kind"] != "photo":
+    return None
+
+  img = cv2.imread(item["path"], cv2.IMREAD_REDUCED_COLOR_4)
+  return None if img is None else fit(img, out_w, out_h)
 
 def write_thumbnail(name, img):
   os.makedirs(THUMBNAIL_DIR, exist_ok=True)
@@ -97,6 +107,19 @@ def list_media():
 
   items.sort(key=lambda item: item["number"], reverse=True)
   return items
+
+# removes everything belonging to one item: .jpg / .dng / .mp4 and its thumbnail
+# (numbers aren't reused afterwards; the database counter only goes up)
+def delete_media(item):
+  for ext in (".jpg", ".dng", ".mp4"):
+    path = os.path.join(MEDIA_DIR, item["name"] + ext)
+    if os.path.exists(path):
+      os.remove(path)
+
+  if os.path.exists(item["thumb"]):
+    os.remove(item["thumb"])
+
+  print("deleted:", item["name"])
 
 def page_count(items):
   return max(1, math.ceil(len(items) / PER_PAGE))

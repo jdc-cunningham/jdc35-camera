@@ -45,6 +45,24 @@ Yo wtf... this is cool as hell lmao
 
 I did this a long time ago for a start up I was part of, using fake video stream for automated E2E testing of a document signing/video conferencing web app.
 
+1:48 AM
+
+Alright f it I'm just gonna vibe code this to a functional menu and then make it pretty over time
+
+I don't like that the code structure isn't entirely decided by me but I also learned some new shit
+
+1:57 AM
+
+Yo wtf... it just built out the menus so they're touch screennn
+
+FAHHHHHHH I know I'm late to the game but I don't want to give up my autonomy you know... I don't want to be a passenger
+
+2:01 AM
+
+Bro... f me man... let's goooooo damn it, I'm just like "hey why don't you add this thing"... done fahhhhhhh
+
+Ahhh I will embrace it
+
 ---
 
 ### 12/02/2026

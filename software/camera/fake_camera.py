@@ -2,22 +2,21 @@ import cv2
 import numpy as np
 import time
 from camera import naming
+from camera.settings import CameraSettings
 from gallery import thumbnails
 
 # Stand-in for Camera when developing on a PC (see dev.py): no picamera2.
-# Has the attributes/methods the screens use; add more here as new screens
-# start calling them. Photos and videos are real (small) files, so the
-# counter, database and thumbnails run for real.
-class FakeCamera:
+# Settings (shutter speed, ISO, WB, toggles) are the real shared code from
+# camera/settings.py; only B&W visibly changes the fake image. Add methods
+# here as new screens start calling them. Photos and videos are real (small)
+# files, so the counter, database and thumbnails run for real.
+class FakeCamera(CameraSettings):
   FPS = 30
   PHOTO_SIZE = (2028, 1520) # smaller than the real 4056x3040 to keep saves fast
 
   def __init__(self):
-    self.video_mode = False
     self.recording_video = False
-    self.shutter_delay_on = False
-    self.raw_enabled = False
-    self.bw_enabled = False
+    self.init_settings()
     self.started = time.time()
     self.last_frame_at = 0
     self.writer = None
@@ -40,6 +39,11 @@ class FakeCamera:
 
     frame = self.render_scene()
 
+    # preview-only zoom, like the real camera's ScalerCrop (photos stay full frame)
+    if self.zoom_level > 1:
+      x, y, w, h = self.zoom_crop((0, 0, 640, 480))
+      frame = cv2.resize(frame[y:y+h, x:x+w], (640, 480), interpolation=cv2.INTER_LINEAR)
+
     if self.writer is not None:
       self.writer.write(frame) # before the screen draws REC etc. on it
 
@@ -48,10 +52,20 @@ class FakeCamera:
   def render_scene(self):
     t = time.time() - self.started
     frame = self.background.copy()
+
+    # fixed grid so zoom and pan are easy to see
+    for gx in range(0, 640, 80):
+      cv2.line(frame, (gx, 0), (gx, 480), (200, 200, 200), 1)
+    for gy in range(0, 480, 80):
+      cv2.line(frame, (0, gy), (640, gy), (200, 200, 200), 1)
+    for gx in range(0, 640, 160):
+      for gy in range(0, 480, 160):
+        cv2.putText(frame, f"{gx // 160},{gy // 160}", (gx + 6, gy + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (230, 230, 230), 1, cv2.LINE_AA)
+
     x = int(320 + 220 * np.sin(t * 1.3))
     y = int(240 + 140 * np.sin(t * 2.1))
     cv2.circle(frame, (x, y), 40, (255, 255, 255), -1)
-    cv2.putText(frame, "FAKE CAMERA", (200, 460), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.putText(frame, "FAKE CAMERA", (230, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
 
     if self.bw_enabled:
       frame = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
@@ -65,10 +79,6 @@ class FakeCamera:
     thumbnails.make_from_array(file_base, img)
     print("fake photo:", file_base + ".jpg")
 
-  def toggle_video_mode(self):
-    if not self.recording_video:
-      self.video_mode = not self.video_mode
-
   def toggle_video_recording(self):
     if self.recording_video:
       self.stop_video_recording()
@@ -81,6 +91,7 @@ class FakeCamera:
     self.writer = cv2.VideoWriter(file_base + ".mp4", cv2.VideoWriter_fourcc(*"mp4v"), self.FPS, (640, 480))
     thumbnails.make_from_array(file_base, self.render_scene())
     self.recording_video = True
+    self.recording_started_at = time.time()
     print("fake recording:", file_base + ".mp4")
 
   def stop_video_recording(self):
