@@ -1,18 +1,20 @@
-import cv2
 import os
 import queue
 from ui.drawing import IMAGES_DIR, Overlay
-from ui.screens import BootScreen
+from ui.screens import BootScreen, BatteryProfileScreen
 
-# Owns the window, the event queue and the current screen.
+# Owns the event queue, the current screen and the main loop. Where frames
+# go is up to the display (ui/display.py): the Pi's screen, a dev window on
+# a PC, or PNG files.
 #
-# Input threads (button, touch) only put events on self.events; everything
-# else - screen changes, camera actions - happens here on the main thread.
+# Input (button, touch, dev keyboard) only puts events on self.events;
+# everything else - screen changes, camera actions - happens here on the
+# main thread.
 class App:
-  def __init__(self, camera, window_name="OpenCV GUI"):
+  def __init__(self, camera, events, battery_profile=False):
     self.camera = camera
-    self.window_name = window_name
-    self.events = queue.Queue()
+    self.events = events
+    self.display = None # set by attach_display()
 
     # TODO: animate boot-chan (rotate / scale up and down)
     # - use cv2.getRotationMatrix2D(center, angle, scale) + cv2.warpAffine on
@@ -25,16 +27,16 @@ class App:
     #   motion (static screens use 50)
     self.boot_chan = Overlay(os.path.join(IMAGES_DIR, "boot-chan-no-bg.png"))
 
-    self.screen = BootScreen(self)
+    self.screen = BootScreen(self, BatteryProfileScreen if battery_profile else None)
 
-  def setup_window(self, touch):
-    cv2.namedWindow(self.window_name, cv2.WINDOW_NORMAL)
-    cv2.setWindowProperty(self.window_name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN) # hide GUI window border and menu buttons
-    cv2.setMouseCallback(self.window_name, touch.handle_touch)
+  def attach_display(self, display):
+    self.display = display
+    self.display.screen_changed(self.screen)
 
   def switch_to(self, next_screen):
     if next_screen is not None:
       self.screen = next_screen
+      self.display.screen_changed(next_screen)
 
   def process_events(self):
     while True:
@@ -49,5 +51,4 @@ class App:
     while True:
       self.process_events()
       self.switch_to(self.screen.update())
-      cv2.imshow(self.window_name, self.screen.render())
-      cv2.waitKey(self.screen.frame_delay_ms) # also delivers touch callbacks
+      self.display.show(self.screen.render(), self.screen.frame_delay_ms)

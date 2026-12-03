@@ -1,5 +1,12 @@
 # files
-.pyc
+*.pyc
+
+# sqlite database + its WAL-mode side files
+*.db
+*.db-wal
+*.db-shm
 
 # folders
 captured_media/
+dev_output/
+__pycache__/

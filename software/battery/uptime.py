@@ -1,0 +1,48 @@
+# Battery life estimate without an ADC or current shunt: count minutes of
+# uptime, and measure how many minutes a full battery lasts with a profile
+# run (see BatteryProfileScreen in ui/screens.py).
+#
+# Run by cron from the software/ folder (as the same user as the app, e.g.
+# `sudo crontab -e` if the app runs under sudo):
+#
+#   @reboot cd /home/pi/jdc35-camera/software && /usr/bin/python3 -m battery.uptime boot
+#   * * * * * cd /home/pi/jdc35-camera/software && /usr/bin/python3 -m battery.uptime tick
+
+import sys
+from database import db
+
+# every minute
+def tick():
+  db.increment(db.UPTIME_MINUTES)
+
+# once at boot. If the last run was a battery profile, the camera ran until
+# the battery died, so the uptime it reached is the battery life.
+def boot():
+  if db.get_int(db.BATTERY_PROFILING) == 1:
+    last_uptime = db.get_int(db.UPTIME_MINUTES)
+    db.set_value(db.MAX_UPTIME_MINUTES, last_uptime)
+    db.set_value(db.BATTERY_PROFILING, 0)
+    print(f"battery profile finished: {last_uptime} min")
+
+  db.set_value(db.UPTIME_MINUTES, 0)
+
+# rough remaining battery from uptime, or None until a profile has been run;
+# assumes the camera was booted on a full battery
+def remaining_percent():
+  max_uptime = db.get_int(db.MAX_UPTIME_MINUTES)
+  if max_uptime == 0:
+    return None
+
+  used = db.get_int(db.UPTIME_MINUTES) / max_uptime
+  return max(0, round(100 * (1 - used)))
+
+if __name__ == "__main__":
+  command = sys.argv[1] if len(sys.argv) > 1 else ""
+
+  if command == "tick":
+    tick()
+  elif command == "boot":
+    boot()
+  else:
+    print("usage: python3 -m battery.uptime tick|boot")
+    sys.exit(1)

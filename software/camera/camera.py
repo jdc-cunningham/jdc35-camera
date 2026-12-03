@@ -2,14 +2,13 @@
 
 import cv2
 import queue
-import time
+from camera import naming
+from gallery import thumbnails
 from threading import Lock, Thread
 from libcamera import controls
 from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
 from picamera2.outputs import FfmpegOutput
-
-base_path = "/home/pi/jdc35-camera/software/camera/captured_media/"
 
 class Camera:
   def __init__(self):
@@ -367,7 +366,8 @@ class Camera:
   # returns straight away; the hardware encoder and ffmpeg run in the
   # background until stop_video_recording()
   def start_video_recording(self):
-    video_file_path = base_path + str(time.time()).split(".")[0] + ".mp4"
+    file_base = self.next_media_base()
+    video_file_path = file_base + ".mp4"
 
     # ffmpeg wraps the H.264 stream into .mp4 live (no re-encoding).
     # Fragmented mp4 so a clip cut off by power loss still plays up to the
@@ -379,7 +379,11 @@ class Camera:
       self.picam2.switch_mode(self.video_recording_config)
       self.recording_video = True
       self.picam2.start_encoder(self.encoder, output, name="main")
+      # gallery thumbnail from the small preview stream (16:9, letterboxed
+      # by the thumbnail code); much cheaper than decoding the mp4 later
+      first_frame = self.yuv_to_bgr(self.picam2.capture_array("lores"))
 
+    thumbnails.make_from_array(file_base, first_frame)
     print("recording:", video_file_path)
 
   def stop_video_recording(self):
@@ -400,10 +404,14 @@ class Camera:
       else:
         self.picam2.switch_mode(self.video_config_1x)
 
+  # see camera/naming.py (shared with FakeCamera)
+  def next_media_base(self):
+    return naming.next_media_base()
+
   # the shutter delay (self-timer) is counted down by PreviewScreen so the
   # preview keeps running; this always captures immediately
   def take_picture(self):
-    file_base = base_path + str(time.time()).split(".")[0]
+    file_base = self.next_media_base()
     # debug: compare requested settings against what the camera actually used
     self.log_metadata("preview", self.picam2.capture_metadata())
 
@@ -458,6 +466,7 @@ class Camera:
       array = cv2.cvtColor(array, cv2.COLOR_BGR2GRAY)
 
     cv2.imwrite(job["file_base"] + ".jpg", array)
+    thumbnails.make_from_array(job["file_base"], array) # from memory, no re-read
 
   # call before exiting so photos still being saved aren't lost
   def wait_for_saves(self):

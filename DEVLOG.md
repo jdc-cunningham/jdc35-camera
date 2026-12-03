@@ -35,6 +35,16 @@
 I'm just screwing around with claude code here
 My shit code's performance is noticeable so I had to reach out to AI senpai
 
+1:27 AM
+
+Holy F I'm just letting it cook lmao I'm so mentally burnt right now but I'm still on/awake
+
+1:30 AM
+
+Yo wtf... this is cool as hell lmao
+
+I did this a long time ago for a start up I was part of, using fake video stream for automated E2E testing of a document signing/video conferencing web app.
+
 ---
 
 ### 12/02/2026

@@ -1,5 +1,6 @@
 import cv2
 import time
+from database import db
 from ui.drawing import SCREEN_W, YELLOW, WHITE, blank_screen, text
 
 # Each screen owns its drawing, its input handling and its timers.
@@ -29,14 +30,15 @@ class Screen:
 class BootScreen(Screen):
   DURATION_S = 5
 
-  def __init__(self, app):
+  def __init__(self, app, next_screen=None):
     super().__init__(app)
     self.started = time.time()
+    self.next_screen = next_screen or HomeScreen # class to show after booting
     self.image = self.draw()
 
   def update(self):
     if time.time() - self.started >= self.DURATION_S:
-      return HomeScreen(self.app)
+      return self.next_screen(self.app)
 
   def render(self):
     return self.image
@@ -129,4 +131,47 @@ class PreviewScreen(Screen):
       cv2.circle(frame, (SCREEN_W - 30, 30), 10, (0, 0, 255), -1)
       text(frame, 'REC', (SCREEN_W - 100, 40), scale=0.8, color=(0, 0, 255))
 
+    return frame
+
+
+# Battery life profile: alternates 1 min of live preview with 1 min of
+# preview off until the battery dies. Cron counts uptime minutes meanwhile,
+# and at the next boot battery/uptime.py stores the uptime reached as
+# max_uptime_minutes. Start fully charged with `python main.py --battery-profile`.
+# Pressing the shutter cancels the profile.
+class BatteryProfileScreen(Screen):
+  PHASE_S = 60
+
+  def __init__(self, app):
+    super().__init__(app)
+    self.camera = app.camera
+    self.started = time.time()
+    self.uptime_min = db.get_int(db.UPTIME_MINUTES)
+    self.uptime_checked = self.started
+    db.set_value(db.BATTERY_PROFILING, 1)
+
+  @property
+  def preview_on(self):
+    return int((time.time() - self.started) // self.PHASE_S) % 2 == 0
+
+  @property
+  def frame_delay_ms(self):
+    return 1 if self.preview_on else 50
+
+  def handle(self, event):
+    if event[0] == "shutter":
+      db.set_value(db.BATTERY_PROFILING, 0)
+      return HomeScreen(self.app)
+
+  def update(self):
+    # cron updates the value once a minute; no need to read it every frame
+    if time.time() - self.uptime_checked >= 10:
+      self.uptime_min = db.get_int(db.UPTIME_MINUTES)
+      self.uptime_checked = time.time()
+
+  def render(self):
+    frame = self.camera.get_preview_frame() if self.preview_on else blank_screen()
+    phase = "preview on" if self.preview_on else "preview off"
+    text(frame, f'battery profile: {phase}', (20, 40), color=YELLOW)
+    text(frame, f'uptime: {self.uptime_min} min', (20, 75))
     return frame

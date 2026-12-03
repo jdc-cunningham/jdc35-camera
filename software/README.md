@@ -18,8 +18,35 @@ Run the following:
 
 Later the openbox above will be called by systemd
 
+# Developing without the physical camera
+
+The menus can be run on a regular computer with a fake camera (moving test image, no picamera2 or GPIO). Every rendered screen is also saved as a PNG so menu changes can be checked without the camera being on.
+
+Install OpenCV, then run from this `software` folder:
+
+- `$pip install opencv-python numpy`
+- `$python dev.py` opens an interactive 640x480 window
+  - click = touch/tap, Enter (or space) = shutter button, `p` = save a snapshot, `q` = quit
+- `$python dev.py --headless "wait:6, snap, shutter, wait:1, snap"` runs without a window, steps through the script then quits
+  - steps: `wait:<seconds>`, `shutter`, `tap:<x>:<y>`, `snap`
+- `$python dev.py --battery-profile` starts in the battery profile screen
+
+Output goes to `dev_output/` (gitignored):
+
+- `dev_output/screens/latest.png` is whatever is on screen now (refreshed ~4x/s), keep it open in an image viewer
+- `dev_output/screens/0001_BootScreen.png` etc. one PNG per screen change plus snapshots, cleared on each run
+- `dev_output/data/` fake photos/videos, thumbnails and a separate database, so real media is never touched
+
+When a new screen calls something new on the camera (zoom, ISO, etc.), add a matching method to `camera/fake_camera.py`.
+
 # Better code
 
 Right now there is visible screen tearing due to using opencv and X11 to display frames vs. displaying directly through picamera2.
 
 Will also need to switch to evdev since OpenCV won't provide the touch coordinate
+
+# AI usage
+
+Initially I wrote the code by hand but later I used Claude Code to improve the code as the Pi 3B's slower performance made the bad code noticeable in terms of performance. Further I wanted to get this camera to a usable state quickly and I don't have a lot of time.
+
+I'm still doing things actively myself like the menu design but I've written a lot of this code already before in other repos.
