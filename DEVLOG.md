@@ -69,6 +69,10 @@ After that adding icons
 
 Dealing with an issue with RPi.GPIO works globally but not with venv
 
+8:58 PM
+
+Alright now I have to get the homescreen and passthrough working
+
 ---
 
 ### 12/01/2026

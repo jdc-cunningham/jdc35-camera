@@ -34,11 +34,9 @@ class Menu:
   def gen_splash_screen(self):
     img = np.zeros((480, 640, 4), dtype=np.uint8)
 
-    # boot_chan
     x_offset = 300
     y_offset = 150
     img = self.apply_overlay(img, self.boot_chan_path, x_offset, y_offset)
-
 
     cv2.putText(img, 'camera name:', (20, 30), self.font, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
     cv2.putText(img, 'JDC35', (190, 30), self.font, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
@@ -58,10 +56,14 @@ class Menu:
     if self.state.booting:
       img = self.gen_splash_screen()
     else:
-      img = np.zeros((480, 640, 4), dtype=np.uint8)
+      img = self.gen_home_scene()
 
     return img
 
-  def gen_home_scene():
+  def gen_home_scene(self):
     img = np.zeros((480, 640, 4), dtype=np.uint8)
-
+    cv2.putText(img, 'Home Menu', (20, 40), self.font, 1.5, (0, 255, 255), 2, cv2.LINE_AA)
+    x_offset = 300
+    y_offset = 150
+    img = self.apply_overlay(img, self.boot_chan_path, x_offset, y_offset)
+    return img
