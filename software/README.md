@@ -17,3 +17,9 @@ Run the following:
 - `$sudo xinit ./openbox` (for dev)
 
 Later the openbox above will be called by systemd
+
+# Better code
+
+Right now there is visible screen tearing due to using opencv and X11 to display frames vs. displaying directly through picamera2.
+
+Will also need to switch to evdev since OpenCV won't provide the touch coordinate
