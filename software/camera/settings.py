@@ -4,6 +4,8 @@
 #
 # Subclasses implement apply_settings() to push the values to the hardware.
 
+from camera.zoom import Zoom
+
 # exposure time (microseconds) -> display
 SHUTTER_SPEEDS = {
   125: "1/8000",
@@ -40,9 +42,6 @@ ISO_GAINS = {
 # ordered warm light -> cool light so stepping is predictable
 WB_MODES = ["Auto", "Tung", "Indo", "Fluo", "Dayl", "Clou"]
 
-# preview-only digital zoom, a focus aid; photos always use the full frame
-ZOOM_LEVELS = [1, 3, 5]
-
 # shutter delay choices in seconds, 0 = off
 SHUTTER_DELAYS = [0, 2, 5, 10]
 
@@ -63,8 +62,7 @@ class CameraSettings:
     self.shutter_delay_s = 0 # seconds between shutter press and capture, 0 = off; counted down by PreviewScreen
     self.video_mode = False # shutter button starts/stops recording instead of taking photos
     self.recording_started_at = None # time.time() when the current recording started
-    self.zoom_level = 1
-    self.zoom_center = [0.5, 0.5] # centre of the zoomed view, 0-1 across the full frame
+    self.zoom = Zoom() # preview-only digital zoom, a focus aid; photos always use the full frame
 
   def apply_settings(self):
     pass
@@ -113,57 +111,42 @@ class CameraSettings:
     self.auto_exposure = on
     self.apply_settings()
 
-  # Zoom keeps the current centre, so zooming 3x -> 5x goes deeper into
-  # what's on screen rather than jumping back to the middle. All of it is
-  # ignored while recording (zoom is preview-only).
+  # Preview zoom/pan (camera/zoom.py does the maths, shared with the photo
+  # viewer). Ignored while recording: zoom is preview-only.
+  @property
+  def zoom_level(self):
+    return self.zoom.level
+
   def zoom_in(self):
     if self.recording_video:
       return
-    self.zoom_level = step_in(ZOOM_LEVELS, self.zoom_level, 1)
-    self.clamp_zoom_center()
+    self.zoom.zoom_in()
     self.apply_settings()
 
   def zoom_out(self):
     if self.recording_video:
       return
-    self.zoom_level = step_in(ZOOM_LEVELS, self.zoom_level, -1)
-    if self.zoom_level == 1:
-      self.zoom_center = [0.5, 0.5]
-    self.clamp_zoom_center()
+    self.zoom.zoom_out()
     self.apply_settings()
 
   def reset_zoom(self):
-    self.zoom_level = 1
-    self.zoom_center = [0.5, 0.5]
+    self.zoom.reset()
     self.apply_settings()
 
-  # dx / dy are -1, 0 or 1; moves half the visible width / height, stopping
-  # at the edge of the frame
+  # dx / dy are -1, 0 or 1
   def pan(self, dx, dy):
-    if self.recording_video or self.zoom_level == 1:
+    if self.recording_video:
       return
-    step = 0.5 / self.zoom_level
-    self.zoom_center[0] += dx * step
-    self.zoom_center[1] += dy * step
-    self.clamp_zoom_center()
+    self.zoom.pan(dx, dy)
     self.apply_settings()
-
-  # keep the zoomed view inside the frame
-  def clamp_zoom_center(self):
-    half = 0.5 / self.zoom_level
-    self.zoom_center = [min(max(c, half), 1 - half) for c in self.zoom_center]
 
   # the zoomed view as (x, y, width, height) inside full_frame, which is
   # (x, y, width, height) too - sensor pixels on the Pi, 640x480 in FakeCamera
   def zoom_crop(self, full_frame):
-    fx, fy, fw, fh = full_frame
-    w, h = fw / self.zoom_level, fh / self.zoom_level
-    x = fx + self.zoom_center[0] * fw - w / 2
-    y = fy + self.zoom_center[1] * fh - h / 2
-    return (int(round(x)), int(round(y)), int(round(w)), int(round(h)))
+    return self.zoom.crop(full_frame)
 
   def zoom_display(self):
-    return f"{self.zoom_level}x"
+    return self.zoom.display()
 
   # OSD text
   def shutter_speed_display(self):

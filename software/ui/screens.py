@@ -1,6 +1,7 @@
 import cv2
 import time
 from battery import uptime
+from camera.zoom import Zoom
 from database import db
 from gallery import thumbnails
 from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, text
@@ -21,6 +22,27 @@ TOP_Y = 34 # text baseline of the top row
 BOTTOM_Y = SCREEN_H - 14 # text baseline of the bottom row
 RED = (0, 0, 255)
 BOOT_CHAN_POS = (300, 150) # top-left of the 314x314 character image
+
+# Zoom / pan by tapping an image (camera view and photo viewer):
+#   centre 60% (20%-80% across and down) -> zoom in, 1x -> 3x -> 5x
+#   outer 20% bands                       -> pan that way when zoomed;
+#                                            corners pan diagonally
+#
+#   +-----+-----------------+-----+
+#   | ↖   |       ↑         |   ↗ |   20%
+#   +-----+-----------------+-----+
+#   |  ←  |      zoom       |  →  |   60%
+#   +-----+-----------------+-----+
+#   | ↙   |       ↓         |   ↘ |   20%
+#   +-----+-----------------+-----+
+#
+# returns (dx, dy) pan direction, or (0, 0) for the zoom area
+EDGE = 0.2
+
+def tap_zone(x, y):
+  dx = -1 if x < SCREEN_W * EDGE else (1 if x > SCREEN_W * (1 - EDGE) else 0)
+  dy = -1 if y < SCREEN_H * EDGE else (1 if y > SCREEN_H * (1 - EDGE) else 0)
+  return dx, dy
 
 class Screen:
   frame_delay_ms = 50 # static screens don't need fast redraws
@@ -247,23 +269,9 @@ class PreviewScreen(Screen):
       else:
         self.tap_image(event[1], event[2])
 
-  # Tapping the image (not an OSD button):
-  #   centre 60% (20%-80% across and down) -> zoom in, 1x -> 3x -> 5x
-  #   outer 20% bands                       -> pan that way when zoomed;
-  #                                            corners pan diagonally
-  #
-  #   +-----+-----------------+-----+
-  #   | ↖   |       ↑         |   ↗ |   20%
-  #   +-----+-----------------+-----+
-  #   |  ←  |      zoom       |  →  |   60%
-  #   +-----+-----------------+-----+
-  #   | ↙   |       ↓         |   ↘ |   20%
-  #   +-----+-----------------+-----+
-  EDGE = 0.2
-
+  # Tapping the image (not an OSD button): see tap_zone()
   def tap_image(self, x, y):
-    dx = -1 if x < SCREEN_W * self.EDGE else (1 if x > SCREEN_W * (1 - self.EDGE) else 0)
-    dy = -1 if y < SCREEN_H * self.EDGE else (1 if y > SCREEN_H * (1 - self.EDGE) else 0)
+    dx, dy = tap_zone(x, y)
 
     if dx == 0 and dy == 0:
       self.camera.zoom_in()
@@ -538,18 +546,35 @@ class GalleryScreen(Screen):
 
 # one photo full screen (videos show their thumbnail; no playback yet)
 #
-#   back                          JDC35_0005
+#   back                          JDC35_0005      (3x while zoomed)
 #
-#                                     delete
+#                                     delete      (1x only)
 #
-# delete asks "delete JDC35_0005?  yes / no" first
+# Photos zoom/pan like the camera view (see tap_zone): tap the centre to zoom
+# 1x -> 3x -> 5x, the edges to pan; back zooms out before leaving. 1x uses a
+# quick 1/4-size decode; the first zoom loads the full photo once (about a
+# second on the Pi 3B, "loading..." meanwhile) so zoomed views are sharp
+# enough to check focus. delete asks "delete JDC35_0005?  yes / no" first.
 class ViewerScreen(Screen):
   def __init__(self, app, item, back_to):
     super().__init__(app)
     self.item = item
     self.back_to = back_to
     self.confirming_delete = False
-    self.image = self.draw()
+    self.zoom = Zoom()
+    self.full = None # full resolution photo, loaded on the first zoom
+    self.loading = False # True while "loading..." is shown before the full decode
+    self.loading_shown = False
+
+    self.screen_img = thumbnails.load_for_screen(self.item) # 1x view
+    self.note = None
+    self.zoomable = self.screen_img is not None # photos that could be read
+
+    if self.screen_img is None:
+      self.screen_img = thumbnails.fit(thumbnails.load(self.item), SCREEN_W, SCREEN_H)
+      self.note = "video playback not supported yet" if self.item["kind"] == "video" else "can't read this photo"
+
+    self.image = self.compose()
 
   # the video being recorded right now is already in the gallery list;
   # deleting it would pull the file out from under ffmpeg
@@ -565,7 +590,8 @@ class ViewerScreen(Screen):
       ]
 
     buttons = [TextButton("back", "back", (MARGIN, TOP_Y))]
-    if self.can_delete():
+    # 1x only: while zoomed the bottom right is a pan area
+    if self.can_delete() and self.zoom.level == 1:
       buttons.append(TextButton("delete", "delete", (SCREEN_W - MARGIN, BOTTOM_Y), align="right", color=RED))
     return buttons
 
@@ -573,20 +599,56 @@ class ViewerScreen(Screen):
     if event[0] == "shutter":
       return PreviewScreen(self.app)
 
-    if event[0] != "tap":
+    if event[0] != "tap" or self.loading:
       return None
 
-    key = hit_test(self.buttons(), event[1], event[2])
+    x, y = event[1], event[2]
+    key = hit_test(self.buttons(), x, y)
+
+    if self.confirming_delete:
+      if key == "yes" and self.can_delete():
+        thumbnails.delete_media(self.item)
+        return self.back_to(self.app)
+      self.confirming_delete = False # "no", or a tap anywhere else
+      return None
 
     if key == "back":
-      return self.back_to(self.app)
-    if key == "delete":
+      if self.zoom.level == 1:
+        return self.back_to(self.app)
+      self.zoom.zoom_out()
+    elif key == "delete":
       self.confirming_delete = True
-    elif key == "yes" and self.can_delete():
-      thumbnails.delete_media(self.item)
-      return self.back_to(self.app)
-    elif self.confirming_delete:
-      self.confirming_delete = False # "no", or a tap anywhere else
+      return None
+    elif self.zoomable:
+      dx, dy = tap_zone(x, y)
+      if dx == 0 and dy == 0:
+        if self.full is None:
+          self.loading = True # decoded in update() once "loading..." is on screen
+          self.loading_shown = False
+        else:
+          self.zoom.zoom_in()
+      else:
+        self.zoom.pan(dx, dy)
+
+    self.image = self.compose()
+
+  def update(self):
+    if not self.loading:
+      return None
+
+    # App calls update() then shows render(): let "loading..." be drawn once
+    # before the decode blocks the loop
+    if not self.loading_shown:
+      self.loading_shown = True
+      return None
+
+    self.full = cv2.imread(self.item["path"], cv2.IMREAD_COLOR)
+    if self.full is None:
+      self.full = self.screen_img # unreadable at full size: zoom the 1x image instead
+
+    self.loading = False
+    self.zoom.zoom_in()
+    self.image = self.compose()
 
   def render(self):
     if not self.confirming_delete:
@@ -598,20 +660,29 @@ class ViewerScreen(Screen):
       button.draw(img)
     return img
 
-  def draw(self):
-    img = thumbnails.load_for_screen(self.item)
-    note = None
-
-    if img is None:
-      img = thumbnails.fit(thumbnails.load(self.item), SCREEN_W, SCREEN_H)
-      note = "video playback not supported yet" if self.item["kind"] == "video" else "can't read this photo"
+  # redrawn only when the view changes (zoom, pan, loading), not every frame
+  def compose(self):
+    if self.zoom.level == 1:
+      img = self.screen_img.copy()
+    else:
+      h, w = self.full.shape[:2]
+      x, y, cw, ch = self.zoom.crop((0, 0, w, h))
+      img = thumbnails.fit(self.full[y:y+ch, x:x+cw], SCREEN_W, SCREEN_H)
 
     for button in self.buttons():
       button.draw(img)
-    TextButton(None, self.item["name"], (SCREEN_W - MARGIN, TOP_Y), align="right", scale=0.6).draw(img)
 
-    if note:
-      TextButton(None, note, (SCREEN_W // 2, BOTTOM_Y), align="center", scale=0.7, color=YELLOW).draw(img)
+    if self.zoom.level > 1:
+      TextButton(None, self.zoom.display(), (SCREEN_W - MARGIN, TOP_Y), align="right", color=YELLOW).draw(img)
+    else:
+      TextButton(None, self.item["name"], (SCREEN_W - MARGIN, TOP_Y), align="right", scale=0.6).draw(img)
+
+    if self.note:
+      TextButton(None, self.note, (SCREEN_W // 2, BOTTOM_Y), align="center", scale=0.7, color=YELLOW).draw(img)
+
+    if self.loading:
+      img = (img * 0.5).astype(img.dtype)
+      TextButton(None, "loading...", (SCREEN_W // 2, SCREEN_H // 2), align="center", scale=1.0).draw(img)
 
     return img
 
