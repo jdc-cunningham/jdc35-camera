@@ -81,6 +81,14 @@ This is nasty but I want to get something done, in Pelicam that is the most rece
 
 It's running on the JDC34 camera (blue green)
 
+9:44 PM
+
+The state handling is mixed which is not great, it needs work this is rushed but I've got a working passthrough
+
+9:57 PM
+
+Stopping here for now
+
 ---
 
 ### 12/01/2026

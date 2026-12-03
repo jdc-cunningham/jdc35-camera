@@ -25,7 +25,7 @@ while True:
     cv2.waitKey(17)
     
     if state.booting:
-      time.sleep(3)
+      time.sleep(5)
       state.booting = False
   except KeyboardInterrupt:
     break

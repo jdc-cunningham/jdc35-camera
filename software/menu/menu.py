@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import time
 
 class Menu:
   def __init__(self, window_name, state, screen, camera):
@@ -57,7 +58,13 @@ class Menu:
     if self.state.booting:
       img = self.gen_splash_screen()
     elif self.state.camera_active:
-      img = self.camera.buf_to_pil_img(self.camera.output.frame)
+      time_now = int(time.time())
+
+      if time_now - self.state.shutter_pressed_time >= 10:
+        self.state.camera_active = False
+        img = self.gen_home_scene()
+      else:
+        img = self.camera.buf_to_pil_img(self.camera.output.frame)
     else:
       img = self.gen_home_scene()
 
