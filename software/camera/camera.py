@@ -99,8 +99,11 @@ class Camera:
       }
     )
 
+    # full sensor area, e.g. (8, 16, 4056, 3040) on the IMX477 (not 0, 0)
+    self.scaler_crop = self.picam2.camera_properties['ScalerCropMaximum']
+
     self.setup_iso()
-    self.setup_init_settings()
+    self.apply_settings()
     self.start_streaming()
 
   # blocks until the next frame arrives, which paces the display loop to the
@@ -124,9 +127,7 @@ class Camera:
 
     # have to leave AwbEnable on if using specific settings or auto
     # not using custom colour gains yet
-    self.picam2.set_controls({
-      "AwbMode": self.wb_modes[key_map[wb_pos]]
-    })
+    self.apply_settings()
 
   # this is not real
   def get_iso_display(self, analogue_gain):
@@ -145,10 +146,7 @@ class Camera:
         gain_pos -= 1
 
     self.analogue_gain = key_map[gain_pos]
-
-    self.picam2.set_controls({
-      "AnalogueGain": self.analogue_gain  
-    })
+    self.apply_settings()
 
   # this is JavaScript code but how to get these values
   # eval is dangerous if you're not controlling the input
@@ -173,10 +171,7 @@ class Camera:
         iso_pos -= 1
 
     self.exposure_time = key_map[iso_pos]
-
-    self.picam2.set_controls({
-      "ExposureTime": self.exposure_time
-    })
+    self.apply_settings()
 
   def get_aperture_display(self):
     if self.aperture == 0:
@@ -184,12 +179,28 @@ class Camera:
 
     return self.aperture # electronic
 
-  def setup_init_settings(self):
-    self.picam2.set_controls({
+  def manual_controls(self):
+    return {
+      "AeEnable": False,
       "ExposureTime": self.exposure_time,
-      "AnalogueGain": self.analogue_gain,
-      "AeEnable": False
-    })
+      "AnalogueGain": float(self.analogue_gain),
+      "AwbMode": self.wb_modes[self.wb_mode]
+    }
+
+  # picamera2 re-applies a config's own "controls" on every configure/mode
+  # switch, so the manual settings have to live in every config, not just be
+  # set once on the running camera
+  def apply_settings(self):
+    manual = self.manual_controls()
+    full_frame = self.picam2.camera_properties['ScalerCropMaximum']
+
+    # zoom is only a focus aid for the live preview; photos and video
+    # recordings always use the full sensor
+    self.video_config_1x["controls"].update(manual, ScalerCrop=self.scaler_crop)
+    self.photo_config["controls"].update(manual, ScalerCrop=full_frame)
+    self.video_recording_config["controls"].update(manual, ScalerCrop=full_frame)
+
+    self.picam2.set_controls({**manual, "ScalerCrop": self.scaler_crop})
 
   # ISO isn't really a thing picamera2 it's referred to as gain
   def setup_iso(self):
@@ -225,32 +236,37 @@ class Camera:
       if self.pan_offset_y < max_pan:
         self.pan_offset_y += 1
 
-    self.picam2.controls.ScalerCrop = (self.pan_offset_x * width, self.pan_offset_y * height, width, height)
+    self.scaler_crop = (self.pan_offset_x * width, self.pan_offset_y * height, width, height)
+    self.apply_settings()
 
   def zoom_in(self):
     if self.zoom_level == 1:
       self.zoom_level = 3
       self.pan_offset_x = 1
       self.pan_offset_y = 1
-      self.picam2.controls.ScalerCrop = (1352, 1013, 1352, 1014)
+      self.scaler_crop = (1352, 1013, 1352, 1014)
     else:
       self.zoom_level = 5
       self.pan_offset_x = 2
       self.pan_offset_y = 2
       # need to set offset based on current position vs. going to center
-      self.picam2.controls.ScalerCrop = (1353, 1013, 811, 608)
+      self.scaler_crop = (1353, 1013, 811, 608)
+
+    self.apply_settings()
 
   def zoom_out(self):
     if self.zoom_level == 5:
       self.zoom_level = 3
       self.pan_offset_x = 1
       self.pan_offset_y = 1
-      self.picam2.controls.ScalerCrop = (1352, 1013, 1352, 1014)
+      self.scaler_crop = (1352, 1013, 1352, 1014)
     else:
       self.zoom_level = 1
       self.pan_offset_x = 0
       self.pan_offset_y = 0
-      self.picam2.controls.ScalerCrop = (0, 0, 4056, 3040)
+      self.scaler_crop = self.picam2.camera_properties['ScalerCropMaximum']
+
+    self.apply_settings()
 
   # https://forums.raspberrypi.com/viewtopic.php?t=366084#p2197540
   # https://github.com/raspberrypi/picamera2/blob/main/examples/yuv_to_rgb.py
