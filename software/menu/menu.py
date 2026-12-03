@@ -2,12 +2,13 @@ import cv2
 import numpy as np
 
 class Menu:
-  def __init__(self, window_name, state, screen):
+  def __init__(self, window_name, state, screen, camera):
     self.font = cv2.FONT_HERSHEY_SIMPLEX
     self.state = state
     self.window_name = window_name
     self.screen = screen
     self.boot_chan_path = "/home/pi/jdc35-camera/software/images/boot-chan-no-bg.png"
+    self.camera = camera
 
   def setup_window(self):
     window_width = 640
@@ -55,6 +56,8 @@ class Menu:
   def get_menu_scene(self):
     if self.state.booting:
       img = self.gen_splash_screen()
+    elif self.state.camera_active:
+      img = self.camera.buf_to_pil_img(self.camera.output.frame)
     else:
       img = self.gen_home_scene()
 

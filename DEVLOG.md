@@ -73,6 +73,14 @@ Dealing with an issue with RPi.GPIO works globally but not with venv
 
 Alright now I have to get the homescreen and passthrough working
 
+9:28 PM
+
+Oh shiiiii he does have a Klanguestler song in here, Kick Some Ass PRAKAS
+
+This is nasty but I want to get something done, in Pelicam that is the most recent camera code I put together
+
+It's running on the JDC34 camera (blue green)
+
 ---
 
 ### 12/01/2026

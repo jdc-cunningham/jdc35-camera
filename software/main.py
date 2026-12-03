@@ -5,15 +5,17 @@
 import cv2
 import numpy as np
 import time
+from camera.camera import Camera
 from interface.button import Button
 from interface.screen import Screen
 from menu.menu import Menu
 from state.state import State
 
-state = State()
+camera = Camera()
+state = State(camera)
 button = Button(state)
 screen = Screen(state)
-menu = Menu("OpenCV GUI", state, screen)
+menu = Menu("OpenCV GUI", state, screen, camera)
 menu.setup_window()
 
 # render menu
