@@ -42,7 +42,21 @@ class App:
       except queue.Empty:
         return
 
-      self.switch_to(self.screen.handle(event))
+      next_screen = self.screen.handle(event)
+
+      if next_screen is not None:
+        self.switch_to(next_screen)
+        # anything still queued was meant for the old screen; e.g. a bounced
+        # shutter press must not take a photo on the camera screen it just opened
+        self.drop_queued_events()
+        return
+
+  def drop_queued_events(self):
+    while True:
+      try:
+        self.events.get_nowait()
+      except queue.Empty:
+        return
 
   def run(self):
     while True:

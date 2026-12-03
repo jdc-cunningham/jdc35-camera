@@ -150,8 +150,10 @@ class PreviewScreen(Screen):
   # get_preview_frame() already waits for the next camera frame, so the loop
   # only needs to poll the GUI briefly
   frame_delay_ms = 1
+  # shutter presses this soon after the camera screen opens are ignored, so
+  # the press (or a button bounce) that opened it can't also take a photo
+  SHUTTER_ARM_S = 0.4
   IDLE_TIMEOUT_S = 60 # no taps / shutter presses for this long -> back to home
-  SELF_TIMER_S = 5
   BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
 
   ADJUSTABLE = ("wb", "ss", "iso")
@@ -159,6 +161,7 @@ class PreviewScreen(Screen):
   def __init__(self, app):
     super().__init__(app)
     self.camera = app.camera
+    self.opened_at = time.time()
     self.last_activity = time.time()
     self.self_timer_fires_at = None # set while the shutter delay counts down
     self.adjusting = None # "wb" / "ss" / "iso" while its < > picker is open
@@ -168,16 +171,22 @@ class PreviewScreen(Screen):
   # rebuilt on every use because the labels change with the settings
   def osd_buttons(self):
     c = self.camera
-    # while zoomed, top left steps back out (5x -> 3x -> 1x) instead of "menu"
-    top_left = TextButton("zoom_out", "back", (MARGIN, TOP_Y)) if c.zoom_level > 1 else TextButton("menu", "menu", (MARGIN, TOP_Y))
-
     buttons = [
-      top_left,
       TextButton("wb", c.white_balance_display(), (MARGIN, BOTTOM_Y)),
       TextButton("ss", c.shutter_speed_display(), (150, BOTTOM_Y)),
       TextButton("iso", c.iso_display(), (465, BOTTOM_Y), align="right"),
-      TextButton("settings", "settings", (SCREEN_W - MARGIN, BOTTOM_Y), align="right"),
     ]
+
+    # while zoomed, top left steps back out (5x -> 3x -> 1x) instead of "menu".
+    # While recording there's no way off this screen: recording only happens
+    # with the live view up, so stop it with the shutter first.
+    if c.zoom_level > 1:
+      buttons.append(TextButton("zoom_out", "back", (MARGIN, TOP_Y)))
+    elif not c.recording_video:
+      buttons.append(TextButton("menu", "menu", (MARGIN, TOP_Y)))
+
+    if not c.recording_video:
+      buttons.append(TextButton("settings", "settings", (SCREEN_W - MARGIN, BOTTOM_Y), align="right"))
 
     if self.adjusting:
       picker_y = BOTTOM_Y - 70
@@ -204,6 +213,8 @@ class PreviewScreen(Screen):
     self.last_activity = time.time()
 
     if event[0] == "shutter":
+      if time.time() - self.opened_at < self.SHUTTER_ARM_S:
+        return None # the press that opened this screen, or its bounce
       self.adjusting = None
       self.press_shutter()
       return None
@@ -256,10 +267,10 @@ class PreviewScreen(Screen):
       if not self.camera.recording_video:
         self.camera.reset_zoom() # recordings are never zoomed; don't show a stale 3x
       self.camera.toggle_video_recording()
-    elif self.camera.shutter_delay_on:
+    elif self.camera.shutter_delay_s:
       # counted down in update() so the preview keeps running meanwhile
       if self.self_timer_fires_at is None:
-        self.self_timer_fires_at = time.time() + self.SELF_TIMER_S
+        self.self_timer_fires_at = time.time() + self.camera.shutter_delay_s
     else:
       self.camera.take_picture()
 
@@ -420,7 +431,7 @@ class SettingsScreen(ListScreen):
     return [
       ("raw", f"RAW (+jpg): {on_off(c.raw_enabled)}"),
       ("bw", f"black & white: {on_off(c.bw_enabled)}"),
-      ("timer", f"self-timer (5s): {on_off(c.shutter_delay_on)}"),
+      ("timer", f"shutter delay: {c.shutter_delay_display()}"),
       ("profile", "battery profile (start fully charged)"),
     ]
 
@@ -432,7 +443,7 @@ class SettingsScreen(ListScreen):
     elif key == "bw":
       c.toggle_bw()
     elif key == "timer":
-      c.toggle_shutter_delay()
+      c.cycle_shutter_delay() # off -> 2s -> 5s -> 10s
     elif key == "profile":
       return BatteryProfileScreen(self.app) # shutter cancels it, back to home
 

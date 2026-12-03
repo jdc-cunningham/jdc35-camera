@@ -18,14 +18,20 @@ class Button:
     # daemon so Ctrl+C can exit the program
     Thread(target=self.listen, daemon=True).start()
 
+  # a mechanical button "bounces" (flickers on/off for a few ms) on press and
+  # release; ignore any new press this soon after the last one
+  DEBOUNCE_S = 0.3
+
   def listen(self):
     was_pressed = False
+    last_press = 0
 
     while True:
       pressed = GPIO.input(SHUTTER_PIN) == GPIO.HIGH
 
       # act once per press (up -> down), not repeatedly while held
-      if pressed and not was_pressed:
+      if pressed and not was_pressed and time.time() - last_press >= self.DEBOUNCE_S:
+        last_press = time.time()
         self.events.put(("shutter",))
         print("SHUTTER")
 

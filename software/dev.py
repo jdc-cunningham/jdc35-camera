@@ -43,7 +43,7 @@ else:
   display = DevWindowDisplay(events, snapshot_dir)
 
 app.attach_display(display)
-print("screens saved to", snapshot_dir)
+print("[dev] rendered screens (UI states, not photos) are saved to", snapshot_dir)
 
 try:
   app.run()

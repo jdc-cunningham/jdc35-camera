@@ -43,6 +43,9 @@ WB_MODES = ["Auto", "Tung", "Indo", "Fluo", "Dayl", "Clou"]
 # preview-only digital zoom, a focus aid; photos always use the full frame
 ZOOM_LEVELS = [1, 3, 5]
 
+# shutter delay choices in seconds, 0 = off
+SHUTTER_DELAYS = [0, 2, 5, 10]
+
 AUTO = "auto"
 
 def step_in(options, current, delta):
@@ -57,7 +60,7 @@ class CameraSettings:
     self.wb_mode = "Auto"
     self.raw_enabled = False # also save a .dng (sensor data) next to the .jpg
     self.bw_enabled = False # black and white preview, photos and video
-    self.shutter_delay_on = False # self-timer, counted down by PreviewScreen
+    self.shutter_delay_s = 0 # seconds between shutter press and capture, 0 = off; counted down by PreviewScreen
     self.video_mode = False # shutter button starts/stops recording instead of taking photos
     self.recording_started_at = None # time.time() when the current recording started
     self.zoom_level = 1
@@ -93,8 +96,14 @@ class CameraSettings:
     self.bw_enabled = not self.bw_enabled
     self.apply_settings()
 
-  def toggle_shutter_delay(self):
-    self.shutter_delay_on = not self.shutter_delay_on
+  # off -> 2s -> 5s -> 10s -> off. 2s is enough for pressing the button's
+  # shake to settle on a tripod (telephoto); 10s to get in the shot
+  def cycle_shutter_delay(self):
+    i = SHUTTER_DELAYS.index(self.shutter_delay_s)
+    self.shutter_delay_s = SHUTTER_DELAYS[(i + 1) % len(SHUTTER_DELAYS)]
+
+  def shutter_delay_display(self):
+    return f"{self.shutter_delay_s}s" if self.shutter_delay_s else "off"
 
   def toggle_video_mode(self):
     if not self.recording_video: # can't switch mid-recording

@@ -220,7 +220,7 @@ class Camera(CameraSettings):
   def next_media_base(self):
     return naming.next_media_base()
 
-  # the shutter delay (self-timer) is counted down by PreviewScreen so the
+  # the shutter delay (shutter_delay_s) is counted down by PreviewScreen so the
   # preview keeps running; this always captures immediately
   def take_picture(self):
     file_base = self.next_media_base()

@@ -55,17 +55,23 @@ class Snapshots:
     path = os.path.join(self.folder, name)
     tmp = path + ".tmp.png" # write then rename so a viewer never sees half a file
     cv2.imwrite(tmp, img)
-    os.replace(tmp, path)
+    try:
+      os.replace(tmp, path)
+    except PermissionError:
+      # Windows: an image viewer has the file open. Skip this update rather
+      # than crash; latest.png is rewritten a moment later anyway
+      pass
 
-  def snap(self, img, label):
+  # saves the rendered screen as a numbered PNG (not a camera photo)
+  def snap(self, img, label, message="screen saved"):
     self.count += 1
     name = f"{self.count:04d}_{label}.png"
     self.write(name, img)
-    print("snapshot:", name)
+    print(f"[dev] {message}: {name}")
 
   def frame(self, img):
     if self.pending_label:
-      self.snap(img, self.pending_label)
+      self.snap(img, self.pending_label, f"now showing {self.pending_label}, rendered to")
       self.pending_label = None
 
     if time.time() - self.latest_saved_at >= self.LATEST_EVERY_S:
