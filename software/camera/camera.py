@@ -1,31 +1,16 @@
 # http://github.com/raspberrypi/picamera2/blob/main/examples/mjpeg_server.py
 
 import cv2
-import io
-import numpy as np
 import time
 from libcamera import controls
 from picamera2 import Picamera2
-from picamera2.encoders import MJPEGEncoder, H264Encoder
-from picamera2.outputs import FileOutput, CircularOutput
-from threading import Condition
+from picamera2.encoders import H264Encoder
 
 base_path = "/home/pi/jdc35-camera/software/camera/captured_media/"
-
-class StreamingOutput(io.BufferedIOBase):
-  def __init__(self):
-    self.frame = None
-    self.condition = Condition()
-
-  def write(self, buf):
-    with self.condition: 
-      self.frame = buf
-      self.condition.notify_all()
 
 class Camera:
   def __init__(self):
     self.picam2 = Picamera2()
-    self.output = None
     self.zoom_level = 1
     self.pan_offset_x = 0
     self.pan_offset_y = 0
@@ -86,13 +71,17 @@ class Camera:
     )
 
     # full res 4056x3040
+    # RGB888 is BGR byte order in memory, which is what OpenCV expects, so the
+    # ISP does the colour conversion and frames can be shown with no CPU work
     self.video_config_1x = self.picam2.create_video_configuration(
       main={
-        "size": (640, 480)
+        "size": (640, 480),
+        "format": "RGB888"
       },
       sensor={
-        "output_size": (2028, 1520)  
-      }
+        "output_size": (2028, 1520)
+      },
+      buffer_count=4
     )
 
     self.video_recording_config = self.picam2.create_video_configuration(
@@ -113,12 +102,10 @@ class Camera:
     self.setup_init_settings()
     self.start_streaming()
 
-  def buf_to_pil_img(self, buf):
-    nparr = np.frombuffer(buf, np.uint8)
-    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    img = np.array(img)
-    # return passthrough_osd(img)
-    return img
+  # blocks until the next frame arrives, which paces the display loop to the
+  # camera frame rate; returns a BGR array ready for cv2.imshow
+  def get_preview_frame(self):
+    return self.picam2.capture_array("main")
 
   def update_white_balance(self, button):
     key_map = list(self.wb_modes)
@@ -267,9 +254,7 @@ class Camera:
   # https://forums.raspberrypi.com/viewtopic.php?t=366084#p2197540
   # https://github.com/raspberrypi/picamera2/blob/main/examples/yuv_to_rgb.py
   def sample_video(self, np_arr):
-    rgb_img = cv2.cvtColor(np_arr, cv2.COLOR_YUV420p2RGB)
-    rgb_img2 = cv2.cvtColor(rgb_img, cv2.COLOR_BGR2RGB)
-    return rgb_img2
+    return cv2.cvtColor(np_arr, cv2.COLOR_YUV420p2BGR)
 
   def start_video_recording(self):
     # self.picam2.stop_recording()
@@ -306,5 +291,4 @@ class Camera:
 
   def start_streaming(self):
     self.picam2.configure(self.video_config_1x)
-    self.output = StreamingOutput()
-    self.picam2.start_recording(MJPEGEncoder(), FileOutput(self.output))
+    self.picam2.start()

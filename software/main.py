@@ -22,7 +22,9 @@ menu.setup_window()
 while True:
   try:
     cv2.imshow(menu.window_name, menu.get_menu_scene())
-    cv2.waitKey(17)
+    # in camera mode get_preview_frame() already blocks until the next frame,
+    # so only poll GUI events briefly; static menus don't need fast redraws
+    cv2.waitKey(1 if state.camera_active else 50)
     
     if state.booting:
       time.sleep(5)

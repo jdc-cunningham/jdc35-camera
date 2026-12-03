@@ -2,6 +2,8 @@ import cv2
 import numpy as np
 import time
 
+SCREEN_SIZE = (480, 640, 3) # height, width, BGR channels (same as camera frames)
+
 class Menu:
   def __init__(self, window_name, state, screen, camera):
     self.font = cv2.FONT_HERSHEY_SIMPLEX
@@ -11,6 +13,15 @@ class Menu:
     self.boot_chan_path = "/home/pi/jdc35-camera/software/images/boot-chan-no-bg.png"
     self.camera = camera
 
+    # load the overlay once and pre-split it into colour and alpha
+    overlay_img = cv2.imread(self.boot_chan_path, cv2.IMREAD_UNCHANGED)
+    self.overlay_bgr = overlay_img[:, :, :3].astype(np.float32)
+    self.overlay_alpha = overlay_img[:, :, 3:4].astype(np.float32) / 255.0
+
+    # static scenes are rendered once and reused every frame
+    self.splash_scene = self.gen_splash_screen()
+    self.home_scene = self.gen_home_scene()
+
   def setup_window(self):
     window_width = 640
     window_height = 480
@@ -18,27 +29,24 @@ class Menu:
     cv2.setWindowProperty(self.window_name, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN) # hide GUI window border and menu buttons
     cv2.setMouseCallback(self.window_name, self.screen.handle_touch)
 
-  def apply_overlay(self, base_img, small_img_path, x_offset, y_offset):
-    overlay_img = cv2.imread(small_img_path, -1)
-    y1, y2 = y_offset, y_offset + overlay_img.shape[0]
-    x1, x2 = x_offset, x_offset + overlay_img.shape[1]
-    alpha_s = overlay_img[:, :, 3] / 255.0 # deal with transparency
-    alpha_l = 1.0 - alpha_s
-
-    for c in range(0, 3):
-      base_img[y1:y2, x1:x2, c] = (alpha_s * overlay_img[:, :, c] +
-                                alpha_l * base_img[y1:y2, x1:x2, c])
-    
+  def apply_overlay(self, base_img, x_offset, y_offset):
+    h, w = self.overlay_alpha.shape[:2]
+    y1, y2 = y_offset, y_offset + h
+    x1, x2 = x_offset, x_offset + w
+    roi = base_img[y1:y2, x1:x2].astype(np.float32)
+    # deal with transparency, all channels at once
+    base_img[y1:y2, x1:x2] = (self.overlay_alpha * self.overlay_bgr +
+                              (1.0 - self.overlay_alpha) * roi).astype(np.uint8)
     return base_img
 
   # this could actually read from the output of /etc/os-release, inxi, uname, etc...
   # this is larping for now
   def gen_splash_screen(self):
-    img = np.zeros((480, 640, 4), dtype=np.uint8)
+    img = np.zeros(SCREEN_SIZE, dtype=np.uint8)
 
     x_offset = 300
     y_offset = 150
-    img = self.apply_overlay(img, self.boot_chan_path, x_offset, y_offset)
+    img = self.apply_overlay(img, x_offset, y_offset)
 
     cv2.putText(img, 'camera name:', (20, 30), self.font, 0.8, (0, 255, 255), 2, cv2.LINE_AA)
     cv2.putText(img, 'JDC35', (190, 30), self.font, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
@@ -56,24 +64,20 @@ class Menu:
 
   def get_menu_scene(self):
     if self.state.booting:
-      img = self.gen_splash_screen()
-    elif self.state.camera_active:
-      time_now = int(time.time())
+      return self.splash_scene
 
-      if time_now - self.state.shutter_pressed_time >= 10:
+    if self.state.camera_active:
+      if int(time.time()) - self.state.shutter_pressed_time >= 10:
         self.state.camera_active = False
-        img = self.gen_home_scene()
       else:
-        img = self.camera.buf_to_pil_img(self.camera.output.frame)
-    else:
-      img = self.gen_home_scene()
+        return self.camera.get_preview_frame()
 
-    return img
+    return self.home_scene
 
   def gen_home_scene(self):
-    img = np.zeros((480, 640, 4), dtype=np.uint8)
+    img = np.zeros(SCREEN_SIZE, dtype=np.uint8)
     cv2.putText(img, 'Home Menu', (20, 40), self.font, 1.5, (0, 255, 255), 2, cv2.LINE_AA)
     x_offset = 300
     y_offset = 150
-    img = self.apply_overlay(img, self.boot_chan_path, x_offset, y_offset)
+    img = self.apply_overlay(img, x_offset, y_offset)
     return img
