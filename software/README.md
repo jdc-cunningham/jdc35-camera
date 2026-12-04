@@ -34,6 +34,20 @@ Then:
 - `$sudo systemctl restart jdc35-camera` after pulling new code
 - `$journalctl -u jdc35-camera -f` to see the app's output and errors
 
+## Battery estimate (cron)
+
+The `batt: 4hrs` estimate counts uptime minutes with cron. Add these to root's crontab (`$sudo crontab -e`), root because the service runs as root and owns the database:
+
+```
+@reboot cd /home/pi/jdc35-camera/software && /usr/bin/python3 -m battery.uptime boot
+* * * * * cd /home/pi/jdc35-camera/software && /usr/bin/python3 -m battery.uptime tick
+```
+
+- `@reboot`: resets uptime, and saves the battery life if a battery profile run just ended
+- `* * * * *`: every minute, adds 1 to uptime
+
+Check it with `$sudo crontab -l`. After a few minutes `$sqlite3 camera/jdc35.db "select * from kv"` should show `uptime_minutes` going up.
+
 # Developing without the physical camera
 
 The menus can be run on a regular computer with a fake camera (moving test image, no picamera2 or GPIO). Every rendered screen is also saved as a PNG so menu changes can be checked without the camera being on.
