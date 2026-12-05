@@ -46,6 +46,8 @@ I am using an `mEZD41503AA` 3A boost converter these are pricier than those chea
 
 <img src="./wiring.JPG"/>
 
+Look at the resistor between the switch and the pi GPIO this is important I used a 5K ohm resistor.
+
 Notice in this video that the switch is between the lipo and the BMS, you can argue that could go between the BMS/charger and the boost converter. Since if you leave it as shown above it means the parasitic draw of the BMS doesn't run when the switch is off, but you have to remember to turn it off. Which utlimately right now I don't think it matters. In this camera I added the switch after the BMS.
 
 This is the cliche wiring where the charger/bms is connected to the lipo then the output of the BMS is connected to a boost converter to get 5V out then there is a switch between this and the Pi 3B which is powered through the 5V rails.
