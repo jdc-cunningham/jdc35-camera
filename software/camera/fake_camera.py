@@ -20,6 +20,9 @@ class FakeCamera(CameraSettings):
     self.started = time.time()
     self.last_frame_at = 0
     self.writer = None
+    self.stalled = False # the real Camera sets this when frames stop arriving
+    self.streaming = False # started/stopped by the App, like the real camera
+    self.photo_failed_at = 0 # and this when a photo capture fails
 
     # static background drawn once; a ball moves over it so redraws are visible
     gradient = np.linspace(40, 160, 640, dtype=np.uint8)
@@ -29,8 +32,16 @@ class FakeCamera(CameraSettings):
       np.tile(gradient[::-1], (480, 1))
     ])
 
+  # same calls as Camera so the App's start/stop on screen changes works in dev
   def start_streaming(self):
-    pass # nothing to start; same call as Camera so BootScreen works in dev
+    if not self.streaming:
+      print("[dev] camera started")
+    self.streaming = True
+
+  def stop_streaming(self):
+    if self.streaming and not self.recording_video:
+      print("[dev] camera stopped")
+      self.streaming = False
 
   # same contract as Camera: waits for the next frame (~30 fps) and returns a
   # new 640x480 BGR array the screen may draw on

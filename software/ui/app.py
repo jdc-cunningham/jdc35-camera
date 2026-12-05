@@ -1,6 +1,6 @@
 import os
 import queue
-from ui.drawing import IMAGES_DIR, Overlay, SwayAnimation
+from ui.drawing import IMAGES_DIR, YELLOW, Overlay, SwayAnimation, blank_screen, text
 from ui.screens import BOOT_CHAN_POS, BootScreen, BatteryProfileScreen
 
 # Owns the event queue, the current screen and the main loop. Where frames
@@ -58,8 +58,21 @@ class App:
       except queue.Empty:
         return
 
+  # The camera runs only while the screen shows it (Screen.uses_camera).
+  # Starting takes ~1 s and blocks the loop, so a "starting camera..." frame
+  # goes up first instead of the old screen sitting there frozen.
+  def sync_camera(self):
+    if self.screen.uses_camera and not self.camera.streaming:
+      img = blank_screen()
+      text(img, "starting camera...", (220, 245), color=YELLOW)
+      self.display.show(img, 1)
+      self.camera.start_streaming()
+    elif not self.screen.uses_camera and self.camera.streaming:
+      self.camera.stop_streaming() # does nothing while recording
+
   def run(self):
     while True:
       self.process_events()
       self.switch_to(self.screen.update())
+      self.sync_camera()
       self.display.show(self.screen.render(), self.screen.frame_delay_ms)

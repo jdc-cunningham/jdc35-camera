@@ -1,6 +1,8 @@
 # http://github.com/raspberrypi/picamera2/blob/main/examples/mjpeg_server.py
 
 import cv2
+import numpy as np
+import os
 import queue
 import time
 from camera import naming
@@ -22,6 +24,12 @@ class Camera(CameraSettings):
     self.aperture = 0
     self.digital_aperture = False
     self.encoder = None
+
+    # see get_preview_frame()
+    self.stalled = False
+    self.stall_count = 0
+    self.last_preview = None
+    self.photo_failed_at = 0 # see take_picture()
 
     # held while switching camera modes and while grabbing a preview frame,
     # so the display loop never asks for a stream the current mode doesn't have
@@ -92,22 +100,88 @@ class Camera(CameraSettings):
     self.scaler_crop = self.full_frame
 
     self.apply_settings()
-    # not started here: BootScreen calls start_streaming() once the splash is
-    # on screen, so the slow camera start-up can't delay the splash
+    # not started here: the camera only runs while a screen shows it (the App
+    # starts/stops it on screen changes), which saves ~300 mA on the menus
 
-  # blocks until the next frame arrives, which paces the display loop to the
-  # camera frame rate; returns a 640x480 BGR array ready for cv2.imshow
+  # Waits for the next frame, which paces the display loop to the camera frame
+  # rate; returns a 640x480 BGR array ready for cv2.imshow.
+  #
+  # Never waits more than FRAME_TIMEOUT_S: if the camera stops delivering
+  # frames (undervoltage, memory pressure, a libcamera hiccup) the main loop
+  # would otherwise block forever, and with it the screen and touch input.
+  # On a timeout this returns the last good frame and sets self.stalled so
+  # the screen can say so; after RESTART_AFTER_STALLS timeouts in a row the
+  # camera is restarted. A restart takes ~1 s and has always brought frames
+  # back so far, so it's tried on the first timeout.
+  FRAME_TIMEOUT_S = 1.0
+  RESTART_AFTER_STALLS = 1
+  # Testing: while this file exists every frame "times out" for real (tiny
+  # timeout), so the stall + restart path can be tried without breaking the
+  # camera:  touch /tmp/jdc35-simulate-stall   (rm it to recover)
+  SIMULATE_STALL_FILE = "/tmp/jdc35-simulate-stall"
+
   def get_preview_frame(self):
+    timeout = 0.001 if os.path.exists(self.SIMULATE_STALL_FILE) else self.FRAME_TIMEOUT_S
+
+    try:
+      frame = self.capture_preview(timeout)
+    except TimeoutError:
+      return self.on_preview_stall()
+
+    if self.stalled:
+      print(f"camera: frames back after {self.stall_count} stalled")
+    self.stalled = False
+    self.stall_count = 0
+    self.last_preview = frame
+    # the screen draws its OSD onto what's returned, so hand out a copy and
+    # keep last_preview clean for showing during a stall
+    return frame.copy()
+
+  def capture_preview(self, timeout):
     with self.mode_lock:
       if not self.recording_video:
-        return self.picam2.capture_array("main")
+        return self.picam2.capture_array("main", wait=timeout)
 
       # while recording, main is 1080p (too big to show on the Pi 3B), so
       # show the small lores copy instead, letterboxed from 16:9 into 4:3
-      frame = self.yuv_to_bgr(self.picam2.capture_array("lores"))
+      frame = self.yuv_to_bgr(self.picam2.capture_array("lores", wait=timeout))
 
     pad = (480 - frame.shape[0]) // 2
     return cv2.copyMakeBorder(frame, pad, 480 - frame.shape[0] - pad, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0))
+
+  def on_preview_stall(self):
+    # the timed-out capture is still queued in picamera2; drop it, or each
+    # stall would add another job that fires on some later frame
+    self.picam2.cancel_all_and_flush()
+    self.stalled = True
+    self.stall_count += 1
+    print(f"camera: no frame within {self.FRAME_TIMEOUT_S}s (stall #{self.stall_count})")
+
+    # restarting would stop the encoder mid-file, so while recording just keep
+    # waiting; the recording either resumes or is stopped with the shutter
+    if self.stall_count % self.RESTART_AFTER_STALLS == 0 and not self.recording_video:
+      self.restart_streaming()
+
+    if self.last_preview is None:
+      return np.zeros((480, 640, 3), dtype=np.uint8)
+    return self.last_preview.copy()
+
+  # mode switch + the exposure itself (a few frames' worth with long
+  # shutter speeds) + slack for a slow buffer allocation
+  def photo_timeout_s(self):
+    return 10 + 3 * self.exposure_time / 1_000_000
+
+  def restart_streaming(self):
+    print("camera: restarting")
+    try:
+      with self.mode_lock:
+        self.picam2.stop()
+        self.picam2.configure(self.video_config_1x)
+        self.picam2.start()
+      print("camera: restarted")
+    except Exception as e:
+      # leave it stalled; the next RESTART_AFTER_STALLS timeouts try again
+      print("camera: restart failed:", repr(e))
 
   def get_aperture_display(self):
     if self.aperture == 0:
@@ -226,13 +300,26 @@ class Camera(CameraSettings):
   def take_picture(self):
     file_base = self.next_media_base()
     # debug: compare requested settings against what the camera actually used
-    self.log_metadata("preview", self.picam2.capture_metadata())
+    try:
+      self.log_metadata("preview", self.picam2.capture_metadata(wait=self.FRAME_TIMEOUT_S))
+    except TimeoutError:
+      self.picam2.cancel_all_and_flush()
 
     # capture only; copy the data out and release the camera buffers right
     # away so the preview can carry on while the files are written
     config = self.photo_raw_config if self.raw_enabled else self.photo_config
-    with self.mode_lock:
-      request = self.picam2.switch_mode_and_capture_request(config)
+    try:
+      with self.mode_lock:
+        request = self.picam2.switch_mode_and_capture_request(config, wait=self.photo_timeout_s())
+    except Exception as e:
+      # e.g. OSError ENOMEM: the full-res buffers (~37 MB, +25 MB with RAW)
+      # couldn't be allocated because RAM is short. Without this the app
+      # crashed; now the photo is lost but the camera comes back
+      print("photo capture failed:", repr(e))
+      self.picam2.cancel_all_and_flush()
+      self.photo_failed_at = time.time()
+      self.restart_streaming() # the mode switch may have left it stopped
+      return
     job = {
       "file_base": file_base,
       "array": request.make_array("main"),
@@ -292,9 +379,33 @@ class Camera(CameraSettings):
       f"temp={md.get('ColourTemperature')} crop={md.get('ScalerCrop')}"
     )
 
-  # called once, by BootScreen after the splash has been drawn
+  # Called by the App when a screen that shows the camera opens / closes.
+  # Starting takes ~1 s; the configs carry the current settings and zoom, so
+  # they're back as they were.
+  @property
+  def streaming(self):
+    return self.picam2.started
+
   def start_streaming(self):
     if self.picam2.started:
       return
-    self.picam2.configure(self.video_config_1x)
-    self.picam2.start()
+    try:
+      with self.mode_lock:
+        self.picam2.configure(self.video_config_1x)
+        self.picam2.start()
+      print("camera: started")
+    except Exception as e:
+      # left stopped: get_preview_frame() times out and restart_streaming()
+      # tries again, with "camera not responding" on screen meanwhile
+      print("camera: start failed:", repr(e))
+
+  def stop_streaming(self):
+    # recording only happens on the camera screen, but never cut a file short
+    if not self.picam2.started or self.recording_video:
+      return
+    with self.mode_lock:
+      self.picam2.stop()
+    self.stalled = False
+    self.stall_count = 0
+    self.last_preview = None # don't show a stale frame on the next stall
+    print("camera: stopped")

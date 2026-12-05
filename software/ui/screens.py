@@ -46,6 +46,9 @@ def tap_zone(x, y):
 
 class Screen:
   frame_delay_ms = 50 # static screens don't need fast redraws
+  # the App runs the camera only while the current screen has this set
+  # (it draws ~300 mA, and a stream left idle on the menus could stall)
+  uses_camera = False
 
   def __init__(self, app):
     self.app = app
@@ -81,16 +84,8 @@ class BootScreen(Screen):
     self.started = time.time()
     self.next_screen = next_screen or HomeScreen # class to show after booting
     self.still, self.background = self.prepare_boot_chan(self.draw())
-    self.updates = 0
 
   def update(self):
-    # App calls update() then shows render(), so by the 2nd update the splash
-    # has been on screen once. Start the camera then: it takes a moment and
-    # blocks the loop, but the splash is already showing.
-    self.updates += 1
-    if self.updates == 2:
-      self.app.camera.start_streaming()
-
     if time.time() - self.started >= self.DURATION_S:
       return self.next_screen(self.app)
 
@@ -180,6 +175,7 @@ class PreviewScreen(Screen):
   # get_preview_frame() already waits for the next camera frame, so the loop
   # only needs to poll the GUI briefly
   frame_delay_ms = 1
+  uses_camera = True
   # shutter presses this soon after the camera screen opens are ignored, so
   # the press (or a button bounce) that opened it can't also take a photo
   SHUTTER_ARM_S = 0.4
@@ -330,6 +326,12 @@ class PreviewScreen(Screen):
       self.draw_recording(frame)
     elif self.camera.video_mode:
       TextButton(None, "video", (SCREEN_W // 2, TOP_Y), align="center").draw(frame)
+
+    # frames stopped arriving: the image is the last good frame, frozen
+    if self.camera.stalled:
+      TextButton(None, "camera not responding", (SCREEN_W // 2, SCREEN_H // 2), align="center", color=RED).draw(frame)
+    elif time.time() - self.camera.photo_failed_at < 3:
+      TextButton(None, "photo failed - low memory?", (SCREEN_W // 2, SCREEN_H // 2), align="center", color=RED).draw(frame)
 
     if self.self_timer_fires_at is not None:
       remaining = max(1, int(self.self_timer_fires_at - time.time() + 0.999))
@@ -710,6 +712,11 @@ class BatteryProfileScreen(Screen):
   @property
   def frame_delay_ms(self):
     return 1 if self.preview_on else 50
+
+  # the camera is really off in the "off" phase, as it is on the menus
+  @property
+  def uses_camera(self):
+    return self.preview_on
 
   def handle(self, event):
     if event[0] == "shutter":
