@@ -6,6 +6,21 @@ This is vibe-coded, it started out manually written following my other cameras a
 
 All vibe-coded contributions have claude code in the commit messages.
 
+# Features
+
+- photography
+  - regular, black & white, RAW
+  - zoom (1x, 3x, 5x) and panning for focus checking
+  - shutter delay for windy days on tripod
+- video
+  - basic 1080p
+- gallery to view photos and video thumbnail
+  - ability to delete each photo
+  - can pan zoom inside the individual photo view
+- battery profiling
+  - using CRON max uptime (let camera run till it dies)
+  - manual reset after charging
+
 # Dependencies and setup
 
 Refer to this [guide](https://github.com/jdc-cunningham/basic-python-rpi-touch-menu) for how I do my GUI menus right now given a Raspberry Pi with DSI touch screen interface.
