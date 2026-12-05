@@ -227,8 +227,13 @@ class Camera(CameraSettings):
     # full sensor. Video gets no ScalerCrop at all: the 4:3 full frame would
     # be squashed into 16:9, so let libcamera pick the default 16:9 crop
     self.video_config_1x["controls"].update(manual, ScalerCrop=self.scaler_crop)
-    self.photo_config["controls"].update(manual, ScalerCrop=full_frame)
-    self.photo_raw_config["controls"].update(manual, ScalerCrop=full_frame)
+    # photos are always captured in colour; save_photo() makes the B&W .jpg.
+    # Saturation 0 makes the colour matrix in the metadata non-invertible,
+    # and the .dng writer inverts it: the save failed with
+    # "'l' format requires -2147483648 <= number <= 2147483647"
+    photo = {**manual, "Saturation": 1.0}
+    self.photo_config["controls"].update(photo, ScalerCrop=full_frame)
+    self.photo_raw_config["controls"].update(photo, ScalerCrop=full_frame)
     self.video_recording_config["controls"].update(manual)
     self.video_recording_config["controls"].pop("ScalerCrop", None)
 
@@ -354,19 +359,23 @@ class Camera(CameraSettings):
         self.save_queue.task_done()
 
   def save_photo(self, job):
-    if job["raw"]:
-      # raw sensor data is always colour; B&W only affects the .jpg
-      raw = job["raw"]
-      self.picam2.helpers.save_dng(raw["buffer"], raw["metadata"], raw["config"], job["file_base"] + ".dng")
-
     array = job["array"]
 
     if job["bw"]:
-      # ISP output is already grey; storing 1 channel makes the file smaller
+      # captured in colour (see apply_settings); 1 channel also makes the file smaller
       array = cv2.cvtColor(array, cv2.COLOR_BGR2GRAY)
 
+    # .jpg first, so a failed .dng never costs the photo itself
     cv2.imwrite(job["file_base"] + ".jpg", array)
     thumbnails.make_from_array(job["file_base"], array) # from memory, no re-read
+
+    if job["raw"]:
+      # raw sensor data is always colour; B&W only affects the .jpg
+      raw = job["raw"]
+      try:
+        self.picam2.helpers.save_dng(raw["buffer"], raw["metadata"], raw["config"], job["file_base"] + ".dng")
+      except Exception as e:
+        print("raw save failed:", job["file_base"], repr(e))
 
   # call before exiting so photos still being saved aren't lost
   def wait_for_saves(self):

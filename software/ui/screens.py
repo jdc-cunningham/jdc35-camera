@@ -203,11 +203,12 @@ class PreviewScreen(Screen):
       TextButton("iso", c.iso_display(), (465, BOTTOM_Y), align="right"),
     ]
 
-    # while zoomed, top left steps back out (5x -> 3x -> 1x) instead of "menu".
+    # while zoomed, "back" top right steps back out (5x -> 3x -> 1x) in place
+    # of the battery, and "menu" is replaced by the zoom level (render()).
     # While recording there's no way off this screen: recording only happens
     # with the live view up, so stop it with the shutter first.
     if c.zoom_level > 1:
-      buttons.append(TextButton("zoom_out", "back", (MARGIN, TOP_Y)))
+      buttons.append(TextButton("zoom_out", "back", (SCREEN_W - MARGIN, TOP_Y), align="right"))
     elif not c.recording_video:
       buttons.append(TextButton("menu", "menu", (MARGIN, TOP_Y)))
 
@@ -311,9 +312,9 @@ class PreviewScreen(Screen):
       selected = button.key == self.adjusting or (button.key == "auto" and self.camera.auto_exposure)
       button.draw(frame, YELLOW if selected else None)
 
-    # top right: zoom level while zoomed, battery otherwise
+    # zoomed: zoom level top left ("back" is top right); battery top right otherwise
     if self.camera.zoom_level > 1:
-      TextButton(None, self.camera.zoom_display(), (SCREEN_W - MARGIN, TOP_Y), align="right", color=YELLOW).draw(frame)
+      TextButton(None, self.camera.zoom_display(), (MARGIN, TOP_Y), color=YELLOW).draw(frame)
     else:
       TextButton(None, self.battery_text, (SCREEN_W - MARGIN, TOP_Y), align="right").draw(frame)
 
