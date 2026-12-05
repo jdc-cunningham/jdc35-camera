@@ -245,7 +245,10 @@ class Camera(CameraSettings):
   # https://forums.raspberrypi.com/viewtopic.php?t=366084#p2197540
   # https://github.com/raspberrypi/picamera2/blob/main/examples/yuv_to_rgb.py
   def yuv_to_bgr(self, np_arr):
-    return cv2.cvtColor(np_arr, cv2.COLOR_YUV420p2BGR)
+    # picamera2's YUV420 is I420 (Y, then U, then V planes). Not
+    # COLOR_YUV420p2BGR: despite the name that's YV12 (V before U), which
+    # swapped blue and red in the preview while recording
+    return cv2.cvtColor(np_arr, cv2.COLOR_YUV2BGR_I420)
 
   # called by the shutter button in video mode
   def toggle_video_recording(self):

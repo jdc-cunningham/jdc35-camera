@@ -4,7 +4,7 @@ from battery import uptime
 from camera.zoom import Zoom
 from database import db
 from gallery import thumbnails
-from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, text
+from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, iris, text
 from ui.widgets import TextButton, hit_test, outlined_text
 
 # Each screen owns its drawing, its input handling and its timers.
@@ -181,6 +181,7 @@ class PreviewScreen(Screen):
   SHUTTER_ARM_S = 0.4
   IDLE_TIMEOUT_S = 60 # no taps / shutter presses for this long -> back to home
   BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
+  IRIS_OPEN_S = 0.35 # the iris opening after each photo
 
   ADJUSTABLE = ("wb", "ss", "iso")
 
@@ -193,6 +194,7 @@ class PreviewScreen(Screen):
     self.adjusting = None # "wb" / "ss" / "iso" while its < > picker is open
     self.battery_text = uptime.remaining_display()
     self.battery_checked = time.time()
+    self.iris_opened_at = 0 # see take_picture()
 
   # rebuilt on every use because the labels change with the settings
   def osd_buttons(self):
@@ -285,7 +287,19 @@ class PreviewScreen(Screen):
       if self.self_timer_fires_at is None:
         self.self_timer_fires_at = time.time() + self.camera.shutter_delay_s
     else:
-      self.camera.take_picture()
+      self.take_picture()
+
+  # The "photo taken" cue: the iris snaps shut, the photo is captured (the
+  # live view pauses for that anyway, so the shut iris covers the pause and
+  # adds no shutter lag), then render() opens it over IRIS_OPEN_S.
+  def take_picture(self):
+    self.app.display.show(iris(blank_screen(), 0), 1)
+    self.camera.take_picture()
+    self.iris_opened_at = time.time()
+
+  def iris_openness(self):
+    t = (time.time() - self.iris_opened_at) / self.IRIS_OPEN_S
+    return 1 - (1 - min(1.0, t)) ** 2 # ease out: opens fast, settles gently
 
   def update(self):
     now = time.time()
@@ -297,7 +311,7 @@ class PreviewScreen(Screen):
     if self.self_timer_fires_at is not None and now >= self.self_timer_fires_at:
       self.self_timer_fires_at = None
       self.last_activity = now
-      self.camera.take_picture()
+      self.take_picture()
 
     busy = self.camera.recording_video or self.self_timer_fires_at is not None or self.adjusting
 
@@ -307,6 +321,7 @@ class PreviewScreen(Screen):
 
   def render(self):
     frame = self.camera.get_preview_frame()
+    iris(frame, self.iris_openness()) # no-op once open; OSD stays on top
 
     for button in self.osd_buttons():
       selected = button.key == self.adjusting or (button.key == "auto" and self.camera.auto_exposure)

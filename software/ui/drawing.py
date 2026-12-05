@@ -22,6 +22,46 @@ def blank_screen():
 def text(img, string, pos, scale=0.8, color=WHITE, thickness=2):
   cv2.putText(img, string, pos, FONT, scale, color, thickness, cv2.LINE_AA)
 
+# A lens iris drawn over img, the "photo taken" cue (the camera makes no
+# sound). openness 0 = shut, 1 = fully open (nothing drawn). The aperture is
+# a hexagon that turns as it opens, and each blade's edge carries on from a
+# corner of the hexagon out to the screen edge: the classic pinwheel look.
+IRIS_BLADES = 6
+IRIS_COLOR = (28, 28, 28)
+IRIS_EDGE = (90, 90, 90)
+IRIS_MAX_R = math.hypot(SCREEN_W, SCREEN_H) / 2 + 40 # past the corners
+
+def iris(img, openness):
+  if openness >= 1:
+    return img
+
+  cx, cy = SCREEN_W / 2, SCREEN_H / 2
+  r = IRIS_MAX_R * max(0.0, openness)
+  turn = (1 - openness) * math.pi / 3 # rotates one blade's width while closing
+  corners = [
+    (cx + r * math.cos(turn + i * 2 * math.pi / IRIS_BLADES),
+     cy + r * math.sin(turn + i * 2 * math.pi / IRIS_BLADES))
+    for i in range(IRIS_BLADES)
+  ]
+
+  # blades everywhere except the hexagon opening
+  aperture = np.array(corners, dtype=np.int32)
+  mask = np.zeros(img.shape[:2], dtype=np.uint8)
+  cv2.fillConvexPoly(mask, aperture, 255)
+  img[mask == 0] = IRIS_COLOR
+
+  # blade edges: from each corner along the hexagon side, out past the screen
+  for i in range(IRIS_BLADES):
+    x1, y1 = corners[i]
+    x2, y2 = corners[(i + 1) % IRIS_BLADES]
+    angle = turn + (i + 0.5) * 2 * math.pi / IRIS_BLADES + math.pi / 2 # side direction
+    if r > 1:
+      angle = math.atan2(y2 - y1, x2 - x1)
+    far = (int(x1 - math.cos(angle) * 2 * IRIS_MAX_R), int(y1 - math.sin(angle) * 2 * IRIS_MAX_R))
+    cv2.line(img, (int(x1), int(y1)), far, IRIS_EDGE, 2, cv2.LINE_AA)
+
+  return img
+
 # a transparent PNG loaded once and pre-split into colour and alpha, so
 # drawing it is a single vectorised blend
 class Overlay:

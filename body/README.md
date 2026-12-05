@@ -39,7 +39,3 @@ The biggest one is the charger, it gets very hot so you need to use a heat-resis
 Use M1.7*6 screws when you need a big screw head like for the HQ cam sensor or the Pi itself.
 
 M1.4*5 is used elsewhere like the front/back plate seem joining or side grips (grey).
-
-# Electronics
-
-The Pi 3B with a single cell lipo and 2A boost converter has undervoltage problems. If possible should use a 3A boost converter. I'm investigating having the potentiometer put out 5.2V with the 2A boost converter.
