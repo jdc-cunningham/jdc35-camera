@@ -87,6 +87,10 @@ class BootScreen(Screen):
 
   def update(self):
     if time.time() - self.started >= self.DURATION_S:
+      # most of the battery used since the last charge: ask if it's been
+      # charged since (yes resets the estimate), and remind to charge if not
+      if self.next_screen is HomeScreen and uptime.should_ask_charged():
+        return ChargePromptScreen(self.app, then=HomeScreen)
       return self.next_screen(self.app)
 
   def render(self):
@@ -466,6 +470,7 @@ class SettingsScreen(ListScreen):
       ("raw", f"RAW (+jpg): {on_off(c.raw_enabled)}"),
       ("bw", f"black & white: {on_off(c.bw_enabled)}"),
       ("timer", f"shutter delay: {c.shutter_delay_display()}"),
+      ("charged", "battery charged (reset estimate)"),
       ("profile", "battery profile (start fully charged)"),
     ]
 
@@ -478,8 +483,54 @@ class SettingsScreen(ListScreen):
       c.toggle_bw()
     elif key == "timer":
       c.cycle_shutter_delay() # off -> 2s -> 5s -> 10s
+    elif key == "charged":
+      return ChargePromptScreen(self.app, then=self.back_here())
     elif key == "profile":
       return BatteryProfileScreen(self.app) # shutter cancels it, back to home
+
+
+# "Is the battery fully charged?  yes / no". Yes resets the battery estimate
+# (uptime since the last charge). Shown after the boot splash once ~70% of
+# the battery life is used, and from settings -> battery charged.
+# then: function that builds the screen shown afterwards, either answer.
+class ChargePromptScreen(Screen):
+  def __init__(self, app, then):
+    super().__init__(app)
+    self.then = then
+    self.image = self.draw()
+
+  def buttons(self):
+    y = SCREEN_H // 2 + 70
+    return [
+      TextButton("yes", "yes", (SCREEN_W // 2 - 90, y), align="center", scale=1.1, padding=24),
+      TextButton("no", "no", (SCREEN_W // 2 + 90, y), align="center", scale=1.1, padding=24),
+    ]
+
+  def handle(self, event):
+    if event[0] == "shutter":
+      return PreviewScreen(self.app) # straight to the camera, nothing changed
+
+    if event[0] == "tap":
+      key = hit_test(self.buttons(), event[1], event[2])
+      if key == "yes":
+        uptime.mark_charged()
+      if key in ("yes", "no"):
+        return self.then(self.app)
+
+  def render(self):
+    return self.image
+
+  def draw(self):
+    img = blank_screen()
+    TextButton(None, "Is the battery fully charged?", (SCREEN_W // 2, SCREEN_H // 2 - 50), align="center", color=YELLOW).draw(img)
+
+    percent = uptime.remaining_percent()
+    if percent is not None:
+      TextButton(None, f"estimate: {percent}% left", (SCREEN_W // 2, SCREEN_H // 2 - 5), align="center", scale=0.7).draw(img)
+
+    for button in self.buttons():
+      button.draw(img)
+    return img
 
 
 # 2x2 thumbnail grid, newest first, paged with < >

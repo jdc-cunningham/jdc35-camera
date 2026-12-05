@@ -43,8 +43,10 @@ The `batt: 4hrs` estimate counts uptime minutes with cron. Add these to root's c
 * * * * * cd /home/pi/jdc35-camera/software && /usr/bin/python3 -m battery.uptime tick
 ```
 
-- `@reboot`: resets uptime, and saves the battery life if a battery profile run just ended
+- `@reboot`: saves the battery life if a battery profile run just ended
 - `* * * * *`: every minute, adds 1 to uptime
+
+Uptime is minutes of use since the last charge, so it carries on across reboots. It goes back to 0 when you answer "yes" to "Is the battery fully charged?", which shows after the boot splash once ~70% of the battery life is used, or via settings → battery charged.
 
 Check it with `$sudo crontab -l`. After a few minutes `$sqlite3 camera/jdc35.db "select * from kv"` should show `uptime_minutes` going up.
 
