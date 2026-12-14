@@ -200,8 +200,9 @@ class Camera(CameraSettings):
       "Contrast": float(self.contrast) if self.bw_enabled else 1.0
     }
 
+    # ExposureValue only steers auto exposure; manual uses SS / ISO as set
     if self.auto_exposure:
-      return {"AeEnable": True, **common}
+      return {"AeEnable": True, "ExposureValue": self.exposure_value, **common}
 
     return {
       "AeEnable": False,

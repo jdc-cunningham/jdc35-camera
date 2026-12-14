@@ -19,6 +19,53 @@ def blank_screen():
   # 3-channel BGR, same format as camera frames
   return np.zeros((SCREEN_H, SCREEN_W, 3), dtype=np.uint8)
 
+# Brightness histogram of img, drawn onto img in a box at (x, y), w x h:
+# dark tones on the left, bright on the right, bar height = share of pixels.
+# The end bins (pure black / pure white) turn red once HISTOGRAM_CLIP_SHARE
+# of the image is in them, i.e. detail is being clipped there.
+# Counted on a 160x120 copy, which keeps the shape, and drawn as a single
+# filled outline, to stay around 1-2 ms a frame on the Pi 3B.
+HISTOGRAM_BINS = 64
+HISTOGRAM_CLIP = (0, 0, 255) # BGR red
+HISTOGRAM_CLIP_SHARE = 0.005
+
+def histogram(img, x, y, w, h):
+  small = cv2.resize(img, (160, 120), interpolation=cv2.INTER_NEAREST)
+  grey = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+  counts = cv2.calcHist([grey], [0], None, [HISTOGRAM_BINS], [0, 256]).ravel()
+  # scaled to the tallest of the middle bins: the clipped end bins can be
+  # huge (a black sky, blown highlights) and would flatten the rest, so they
+  # just reach the top instead
+  peak = max(1.0, float(counts[1:-1].max()) * 1.1)
+  heights = (np.minimum(1.0, counts / peak) * (h - 4)).astype(np.int32)
+
+  # darkened see-through box so the bars read over any scene
+  box = img[y:y+h, x:x+w]
+  cv2.convertScaleAbs(box, box, alpha=0.35)
+  for q in (1, 2, 3): # quarter lines: shadows / mids / highlights
+    gx = x + w * q // 4
+    cv2.line(img, (gx, y), (gx, y + h - 1), (70, 70, 70), 1)
+
+  # bin i spans lefts[i]..lefts[i+1]; the outline steps along the bin tops
+  base = y + h - 2
+  lefts = x + 1 + (np.arange(HISTOGRAM_BINS + 1) * (w - 2) // HISTOGRAM_BINS)
+  tops = base - heights
+  outline = np.empty((HISTOGRAM_BINS * 2 + 2, 2), dtype=np.int32)
+  outline[0] = (lefts[0], base)
+  outline[1:-1:2, 0] = lefts[:-1]
+  outline[2:-1:2, 0] = lefts[1:] - 1
+  outline[1:-1, 1] = np.repeat(tops, 2)
+  outline[-1] = (lefts[-1] - 1, base)
+  cv2.fillPoly(img, [outline], WHITE)
+
+  total = max(1.0, float(counts.sum()))
+  for i in (0, HISTOGRAM_BINS - 1):
+    if heights[i] and counts[i] / total >= HISTOGRAM_CLIP_SHARE:
+      cv2.rectangle(img, (int(lefts[i]), int(tops[i])), (int(lefts[i + 1]) - 1, base), HISTOGRAM_CLIP, -1)
+
+  cv2.rectangle(img, (x, y), (x + w - 1, y + h - 1), (160, 160, 160), 1)
+  return img
+
 def text(img, string, pos, scale=0.8, color=WHITE, thickness=2):
   cv2.putText(img, string, pos, FONT, scale, color, thickness, cv2.LINE_AA)
 

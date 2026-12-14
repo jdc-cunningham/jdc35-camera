@@ -112,7 +112,9 @@ class DevWindowDisplay(WindowDisplay):
 
 # No window: runs a script of inputs and saves the screens, e.g.
 #   "wait:6, snap, shutter, wait:1, snap, tap:100:200, wait:1, snap"
-# Steps: wait:<seconds>, shutter, tap:<x>:<y>, snap. Quits when the script ends.
+# Steps: wait:<seconds>, shutter, tap:<x>:<y>, snap,
+#   drag:<x1>:<y1>:<x2>:<y2> (finger down, moved across in 10 steps, up).
+# Quits when the script ends.
 class HeadlessDisplay:
   def __init__(self, events, snapshot_dir, script):
     self.events = events
@@ -133,6 +135,12 @@ class HeadlessDisplay:
         self.events.put(("shutter",))
       elif parts[0] == "tap":
         self.events.put(("tap", int(parts[1]), int(parts[2])))
+      elif parts[0] == "drag":
+        x1, y1, x2, y2 = (int(p) for p in parts[1:5])
+        self.events.put(("tap", x1, y1))
+        for i in range(1, 11):
+          self.events.put(("drag", x1 + (x2 - x1) * i // 10, y1 + (y2 - y1) * i // 10))
+        self.events.put(("release", x2, y2))
       elif parts[0] == "snap":
         self.snapshots.snap(img, "snap")
       else:

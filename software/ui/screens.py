@@ -1,11 +1,10 @@
 import cv2
-import numpy as np
 import time
 from battery import uptime
 from camera.zoom import Zoom
 from database import db
 from gallery import thumbnails
-from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, iris, text
+from ui.drawing import SCREEN_W, SCREEN_H, YELLOW, WHITE, blank_screen, histogram, iris, text
 from ui.widgets import TextButton, hit_test, outlined_text
 
 # Each screen owns its drawing, its input handling and its timers.
@@ -25,37 +24,11 @@ RED = (0, 0, 255)
 BOOT_CHAN_POS = (300, 150) # top-left of the 314x314 character image
 
 # B&W mode: live histogram top right, under the battery / "back"
-HIST_BINS = 64
-HIST_W = HIST_BINS * 3 # 3 px per bin
+# (drawn by ui.drawing.histogram)
+HIST_W = 192
 HIST_H = 80
 HIST_X = SCREEN_W - MARGIN - HIST_W
 HIST_Y = 50
-HIST_CLIP = 0.005 # this share of pixels in an end bin marks it as clipped (red)
-
-# Brightness histogram of a (grey) frame, drawn over it: dark at the left,
-# bright at the right. The end bars turn red when a lot of the image is pure
-# black / pure white, i.e. detail is being clipped there.
-def draw_histogram(frame):
-  grey = frame[::2, ::2, 0] # B&W frames have R = G = B; every 2nd pixel is plenty
-  counts = cv2.calcHist([np.ascontiguousarray(grey)], [0], None, [HIST_BINS], [0, 256]).ravel()
-  share = counts / max(1, grey.size)
-
-  x0, y0, x1, y1 = HIST_X, HIST_Y, HIST_X + HIST_W, HIST_Y + HIST_H
-  box = frame[y0:y1, x0:x1]
-  box[:] = box // 3 # darken behind the graph so it reads over any scene
-  for q in (1, 2, 3): # quarter lines: shadows / mids / highlights
-    gx = x0 + HIST_W * q // 4
-    cv2.line(frame, (gx, y0), (gx, y1 - 1), (70, 70, 70), 1)
-
-  heights = counts / max(1.0, counts.max()) * (HIST_H - 2)
-  for i, h in enumerate(heights):
-    if h < 1:
-      continue
-    clipped = (i == 0 or i == HIST_BINS - 1) and share[i] >= HIST_CLIP
-    bx = x0 + i * 3
-    cv2.rectangle(frame, (bx, y1 - 1 - int(h)), (bx + 2, y1 - 1), RED if clipped else WHITE, -1)
-
-  cv2.rectangle(frame, (x0 - 1, y0 - 1), (x1, y1), (160, 160, 160), 1)
 
 # Zoom / pan by tapping an image (camera view and photo viewer):
 #   centre 60% (20%-80% across and down) -> zoom in, 1x -> 3x -> 5x
@@ -77,6 +50,22 @@ def tap_zone(x, y):
   dx = -1 if x < SCREEN_W * EDGE else (1 if x > SCREEN_W * (1 - EDGE) else 0)
   dy = -1 if y < SCREEN_H * EDGE else (1 if y > SCREEN_H * (1 - EDGE) else 0)
   return dx, dy
+
+# Battery readout, top right of the home, menu and camera screens.
+# Read from the database at most every BATTERY_REFRESH_S (cron only changes
+# uptime once a minute), shared so switching screens doesn't re-read it.
+BATTERY_REFRESH_S = 10
+_battery = {"text": "", "checked": 0.0}
+
+def battery_text():
+  now = time.time()
+  if now - _battery["checked"] >= BATTERY_REFRESH_S:
+    _battery["text"] = uptime.remaining_display()
+    _battery["checked"] = now
+  return _battery["text"]
+
+def draw_battery(img):
+  TextButton(None, battery_text(), (SCREEN_W - MARGIN, TOP_Y), align="right").draw(img)
 
 class Screen:
   frame_delay_ms = 50 # static screens don't need fast redraws
@@ -186,9 +175,13 @@ class HomeScreen(Screen):
       return MenuScreen(self.app, back_to=HomeScreen)
 
   def render(self):
-    return self.with_boot_chan(self.still, self.background)
+    img = self.with_boot_chan(self.still, self.background)
+    if img is self.still:
+      img = img.copy() # the still is reused every frame; keep it clean
+    draw_battery(img) # drawn each frame, not in draw(), so it stays current
+    return img
 
-  # everything except boot-chan, drawn once
+  # everything except boot-chan and the battery, drawn once
   def draw(self):
     img = blank_screen()
     TextButton(None, "JDC35", (MARGIN, TOP_Y + 6), scale=1.2, color=YELLOW).draw(img)
@@ -201,6 +194,8 @@ class HomeScreen(Screen):
 #
 #   menu                                  batt: 4hrs
 #   (back                                         3x   while zoomed)
+#                                         [histogram]  (black & white only)
+#                                     EV -0.7  CON 1.2
 #
 #                          auto              (SS / ISO only)
 #                 <      SS 1/60      >      (only while adjusting)
@@ -209,6 +204,12 @@ class HomeScreen(Screen):
 # Tap AWB / SS / ISO to adjust it with < and >; tap it again (or the image)
 # to close. SS and ISO share auto exposure: the first < or > switches to
 # manual, the "auto" button switches back.
+#
+# B&W: histogram top right, with "EV" and "CON" (contrast) under it.
+# Drag the histogram left to darken, right to brighten. In auto exposure
+# that's EV compensation, 1/3 stop per EV_DRAG_PX; in manual it steps the
+# shutter speed, a full stop per SS_DRAG_PX (about the same feel).
+# Tap EV to reset it to 0; tap CON for its < > picker.
 class PreviewScreen(Screen):
   # get_preview_frame() already waits for the next camera frame, so the loop
   # only needs to poll the GUI briefly
@@ -218,7 +219,8 @@ class PreviewScreen(Screen):
   # the press (or a button bounce) that opened it can't also take a photo
   SHUTTER_ARM_S = 0.4
   IDLE_TIMEOUT_S = 60 # no taps / shutter presses for this long -> back to home
-  BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
+  EV_DRAG_PX = 24
+  SS_DRAG_PX = EV_DRAG_PX * 3
   IRIS_OPEN_S = 0.35 # the iris opening after each photo
 
   ADJUSTABLE = ("wb", "ss", "iso", "contrast")
@@ -230,8 +232,7 @@ class PreviewScreen(Screen):
     self.last_activity = time.time()
     self.self_timer_fires_at = None # set while the shutter delay counts down
     self.adjusting = None # an ADJUSTABLE key while its < > picker is open
-    self.battery_text = uptime.remaining_display()
-    self.battery_checked = time.time()
+    self.dragging = None # (start x, start value) while dragging the histogram
     self.iris_opened_at = 0 # see take_picture()
 
   # rebuilt on every use because the labels change with the settings
@@ -255,9 +256,18 @@ class PreviewScreen(Screen):
     if not c.recording_video:
       buttons.append(TextButton("settings", "settings", (SCREEN_W - MARGIN, BOTTOM_Y), align="right"))
 
-    # B&W only, under the histogram
+    # B&W only, under the histogram: EV left of CON. Out of B&W, a non-zero
+    # EV still shows under the battery so it isn't silently left on.
+    # Manual exposure ignores EV, so it's not shown then
+    label_y = HIST_Y + HIST_H + 30
+    ev_right = SCREEN_W - MARGIN
     if c.bw_enabled:
-      buttons.append(TextButton("contrast", c.contrast_display(), (SCREEN_W - MARGIN, HIST_Y + HIST_H + 30), align="right"))
+      con = TextButton("contrast", c.contrast_display(), (SCREEN_W - MARGIN, label_y), align="right")
+      buttons.append(con)
+      ev_right = con.pos[0] - 28
+    if c.auto_exposure and (c.bw_enabled or c.ev_steps):
+      ev_y = label_y if c.bw_enabled else TOP_Y + 34
+      buttons.append(TextButton("ev", c.ev_display(), (ev_right, ev_y), align="right"))
 
     if self.adjusting:
       picker_y = BOTTOM_Y - 70
@@ -290,8 +300,22 @@ class PreviewScreen(Screen):
       self.press_shutter()
       return None
 
+    if event[0] == "drag" and self.dragging:
+      self.drag_histogram(event[1])
+      return None
+
+    if event[0] == "release":
+      self.dragging = None
+      return None
+
     if event[0] == "tap":
       key = hit_test(self.osd_buttons(), event[1], event[2])
+
+      if key is None and self.on_histogram(event[1], event[2]):
+        self.adjusting = None
+        start = self.camera.ev_steps if self.camera.auto_exposure else 0
+        self.dragging = (event[1], start)
+        return None
 
       if key == "menu":
         return MenuScreen(self.app, back_to=PreviewScreen)
@@ -303,12 +327,34 @@ class PreviewScreen(Screen):
         self.step_setting(self.adjusting, -1 if key == "down" else 1)
       elif key == "auto":
         self.camera.set_auto_exposure(True)
+      elif key == "ev":
+        self.camera.set_ev_steps(0)
       elif key in self.ADJUSTABLE:
         self.adjusting = None if key == self.adjusting else key # tap again to close
       elif self.adjusting:
         self.adjusting = None # tapping the image closes the picker
       else:
         self.tap_image(event[1], event[2])
+
+  def on_histogram(self, x, y):
+    if not self.camera.bw_enabled:
+      return False
+    pad = 12 # finger-sized, like TextButton's tap padding
+    return HIST_X - pad <= x <= HIST_X + HIST_W + pad and HIST_Y - pad <= y <= HIST_Y + HIST_H + pad
+
+  # dragging right = brighter. Auto: EV from where the drag started.
+  # Manual: one shutter speed step each time another SS_DRAG_PX is crossed
+  def drag_histogram(self, x):
+    start_x, start = self.dragging
+
+    if self.camera.auto_exposure:
+      self.camera.set_ev_steps(start + round((x - start_x) / self.EV_DRAG_PX))
+      return
+
+    steps = round((x - start_x) / self.SS_DRAG_PX)
+    if steps != start:
+      self.camera.step_shutter_speed(steps - start) # longer = brighter
+      self.dragging = (start_x, steps)
 
   # Tapping the image (not an OSD button): see tap_zone()
   def tap_image(self, x, y):
@@ -346,16 +392,12 @@ class PreviewScreen(Screen):
   def update(self):
     now = time.time()
 
-    if now - self.battery_checked >= self.BATTERY_REFRESH_S:
-      self.battery_text = uptime.remaining_display()
-      self.battery_checked = now
-
     if self.self_timer_fires_at is not None and now >= self.self_timer_fires_at:
       self.self_timer_fires_at = None
       self.last_activity = now
       self.take_picture()
 
-    busy = self.camera.recording_video or self.self_timer_fires_at is not None or self.adjusting
+    busy = self.camera.recording_video or self.self_timer_fires_at is not None or self.adjusting or self.dragging
 
     if not busy and now - self.last_activity >= self.IDLE_TIMEOUT_S:
       self.camera.reset_zoom() # next time the camera opens at 1x
@@ -366,19 +408,21 @@ class PreviewScreen(Screen):
 
     # measured before anything is drawn over the image
     if self.camera.bw_enabled:
-      draw_histogram(frame)
+      histogram(frame, HIST_X, HIST_Y, HIST_W, HIST_H)
 
     iris(frame, self.iris_openness()) # no-op once open; OSD stays on top
 
     for button in self.osd_buttons():
-      selected = button.key == self.adjusting or (button.key == "auto" and self.camera.auto_exposure)
+      selected = (button.key == self.adjusting
+        or (button.key == "auto" and self.camera.auto_exposure)
+        or (button.key == "ev" and (self.dragging or self.camera.ev_steps)))
       button.draw(frame, YELLOW if selected else None)
 
     # zoomed: zoom level top left ("back" is top right); battery top right otherwise
     if self.camera.zoom_level > 1:
       TextButton(None, self.camera.zoom_display(), (MARGIN, TOP_Y), color=YELLOW).draw(frame)
     else:
-      TextButton(None, self.battery_text, (SCREEN_W - MARGIN, TOP_Y), align="right").draw(frame)
+      draw_battery(frame)
 
     if self.adjusting:
       value = self.setting_display(self.adjusting)
@@ -476,6 +520,11 @@ def on_off(value):
 
 class MenuScreen(ListScreen):
   TITLE = "menu"
+
+  def render(self):
+    img = super().render()
+    draw_battery(img)
+    return img
 
   def items(self):
     c = self.app.camera

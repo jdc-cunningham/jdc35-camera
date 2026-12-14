@@ -49,6 +49,11 @@ SHUTTER_DELAYS = [0, 2, 5, 10]
 # Finer steps around 1 where small changes are easiest to judge
 CONTRASTS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0, 2.5, 3.0]
 
+# exposure compensation for auto exposure, in 1/3 stop steps: -2 .. +2 EV.
+# Set by dragging the histogram on the camera screen
+EV_STEPS_PER_STOP = 3
+EV_MAX_STEPS = 6
+
 AUTO = "auto"
 
 def step_in(options, current, delta):
@@ -64,6 +69,7 @@ class CameraSettings:
     self.raw_enabled = False # also save a .dng (sensor data) next to the .jpg
     self.bw_enabled = False # black and white preview, photos and video
     self.contrast = 1.0 # B&W only; colour always uses 1.0
+    self.ev_steps = 0 # exposure compensation in 1/3 stops, auto exposure only
     self.shutter_delay_s = 0 # seconds between shutter press and capture, 0 = off; counted down by PreviewScreen
     self.video_mode = False # shutter button starts/stops recording instead of taking photos
     self.recording_started_at = None # time.time() when the current recording started
@@ -95,6 +101,16 @@ class CameraSettings:
   def step_contrast(self, delta):
     self.contrast = step_in(CONTRASTS, self.contrast, delta)
     self.apply_settings()
+
+  def set_ev_steps(self, steps):
+    steps = max(-EV_MAX_STEPS, min(EV_MAX_STEPS, steps))
+    if steps != self.ev_steps:
+      self.ev_steps = steps
+      self.apply_settings()
+
+  @property
+  def exposure_value(self):
+    return self.ev_steps / EV_STEPS_PER_STOP
 
   def toggle_raw(self):
     self.raw_enabled = not self.raw_enabled
@@ -166,6 +182,12 @@ class CameraSettings:
 
   def contrast_display(self):
     return f"CON {self.contrast:.1f}"
+
+  # "EV 0", "EV +0.3", "EV -1", "EV -1.7"
+  def ev_display(self):
+    if self.ev_steps == 0:
+      return "EV 0"
+    return "EV " + f"{self.exposure_value:+.1f}".replace(".0", "")
 
   def white_balance_display(self):
     return "AWB" if self.wb_mode == "Auto" else "WB " + self.wb_mode

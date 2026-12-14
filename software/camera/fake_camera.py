@@ -87,6 +87,10 @@ class FakeCamera(CameraSettings):
       grey = np.clip((grey.astype(np.float32) - 128) * self.contrast + 128, 0, 255).astype(np.uint8)
       frame = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
 
+    # rough stand-in for auto exposure's EV compensation
+    if self.auto_exposure and self.ev_steps:
+      frame = cv2.convertScaleAbs(frame, alpha=2 ** self.exposure_value)
+
     return frame
 
   def take_picture(self):
