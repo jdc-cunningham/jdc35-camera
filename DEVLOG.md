@@ -28,6 +28,34 @@
 - [ ] DB for battery
 - [ ] DB also track files incrementally
 
+### 12/13/2026
+
+10:23 PM
+
+Alright so this is pretty funny I thought I was taking good black and white pictures but I'm not
+
+I have been enjoying using this camera outside though, met another photographer in the streets was funny
+
+For example I like this picture
+
+<img src="./devlog-images/JDC35_0118_ig.jpg"/>
+
+But apparently it's flat
+
+Which I can see that, if "good" black and white photography is supposed to be about high contrast, big groups of color you know then yeah shrubs and powerlines aren't really it
+
+But it's good feedback, I'll have Claude modify the UI to have a histogram for on the fly adjustment and making stuff darker too, I don't really see a deep black in most of the photos I've taken.
+
+Color is off and on... I'm still using auto and I haven't calibrated each lens kind of thing.
+
+I thought this was pretty picture the green color
+
+<img src="./devlog-images/JDC35_0050.jpg"/>
+
+But that's all automatic settings
+
+---
+
 ### 12/03/2026
 
 1:00 AM
