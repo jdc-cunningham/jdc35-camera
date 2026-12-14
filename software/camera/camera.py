@@ -194,7 +194,10 @@ class Camera(CameraSettings):
       # AwbEnable stays on for the named modes too; no custom colour gains yet
       "AwbMode": self.wb_controls[self.wb_mode],
       # 0 = greyscale out of the ISP, so the preview is B&W too
-      "Saturation": 0.0 if self.bw_enabled else 1.0
+      "Saturation": 0.0 if self.bw_enabled else 1.0,
+      # steepens the ISP's tone curve, so preview, video and the B&W .jpg
+      # all get it (the .jpg is made from the colour capture, after this)
+      "Contrast": float(self.contrast) if self.bw_enabled else 1.0
     }
 
     if self.auto_exposure:

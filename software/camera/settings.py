@@ -45,6 +45,10 @@ WB_MODES = ["Auto", "Tung", "Indo", "Fluo", "Dayl", "Clou"]
 # shutter delay choices in seconds, 0 = off
 SHUTTER_DELAYS = [0, 2, 5, 10]
 
+# B&W contrast (libcamera's Contrast control, 1.0 = the normal tone curve).
+# Finer steps around 1 where small changes are easiest to judge
+CONTRASTS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8, 2.0, 2.5, 3.0]
+
 AUTO = "auto"
 
 def step_in(options, current, delta):
@@ -59,6 +63,7 @@ class CameraSettings:
     self.wb_mode = "Auto"
     self.raw_enabled = False # also save a .dng (sensor data) next to the .jpg
     self.bw_enabled = False # black and white preview, photos and video
+    self.contrast = 1.0 # B&W only; colour always uses 1.0
     self.shutter_delay_s = 0 # seconds between shutter press and capture, 0 = off; counted down by PreviewScreen
     self.video_mode = False # shutter button starts/stops recording instead of taking photos
     self.recording_started_at = None # time.time() when the current recording started
@@ -85,6 +90,10 @@ class CameraSettings:
 
   def step_white_balance(self, delta):
     self.wb_mode = step_in(WB_MODES, self.wb_mode, delta)
+    self.apply_settings()
+
+  def step_contrast(self, delta):
+    self.contrast = step_in(CONTRASTS, self.contrast, delta)
     self.apply_settings()
 
   def toggle_raw(self):
@@ -154,6 +163,9 @@ class CameraSettings:
 
   def iso_display(self):
     return "ISO " + (AUTO if self.auto_exposure else str(ISO_GAINS[self.analogue_gain]))
+
+  def contrast_display(self):
+    return f"CON {self.contrast:.1f}"
 
   def white_balance_display(self):
     return "AWB" if self.wb_mode == "Auto" else "WB " + self.wb_mode

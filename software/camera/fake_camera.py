@@ -82,7 +82,10 @@ class FakeCamera(CameraSettings):
     cv2.putText(frame, "FAKE CAMERA", (230, 90), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2, cv2.LINE_AA)
 
     if self.bw_enabled:
-      frame = cv2.cvtColor(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
+      grey = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+      # rough stand-in for libcamera's Contrast: stretch around mid-grey
+      grey = np.clip((grey.astype(np.float32) - 128) * self.contrast + 128, 0, 255).astype(np.uint8)
+      frame = cv2.cvtColor(grey, cv2.COLOR_GRAY2BGR)
 
     return frame
 

@@ -1,4 +1,5 @@
 import cv2
+import numpy as np
 import time
 from battery import uptime
 from camera.zoom import Zoom
@@ -22,6 +23,39 @@ TOP_Y = 34 # text baseline of the top row
 BOTTOM_Y = SCREEN_H - 14 # text baseline of the bottom row
 RED = (0, 0, 255)
 BOOT_CHAN_POS = (300, 150) # top-left of the 314x314 character image
+
+# B&W mode: live histogram top right, under the battery / "back"
+HIST_BINS = 64
+HIST_W = HIST_BINS * 3 # 3 px per bin
+HIST_H = 80
+HIST_X = SCREEN_W - MARGIN - HIST_W
+HIST_Y = 50
+HIST_CLIP = 0.005 # this share of pixels in an end bin marks it as clipped (red)
+
+# Brightness histogram of a (grey) frame, drawn over it: dark at the left,
+# bright at the right. The end bars turn red when a lot of the image is pure
+# black / pure white, i.e. detail is being clipped there.
+def draw_histogram(frame):
+  grey = frame[::2, ::2, 0] # B&W frames have R = G = B; every 2nd pixel is plenty
+  counts = cv2.calcHist([np.ascontiguousarray(grey)], [0], None, [HIST_BINS], [0, 256]).ravel()
+  share = counts / max(1, grey.size)
+
+  x0, y0, x1, y1 = HIST_X, HIST_Y, HIST_X + HIST_W, HIST_Y + HIST_H
+  box = frame[y0:y1, x0:x1]
+  box[:] = box // 3 # darken behind the graph so it reads over any scene
+  for q in (1, 2, 3): # quarter lines: shadows / mids / highlights
+    gx = x0 + HIST_W * q // 4
+    cv2.line(frame, (gx, y0), (gx, y1 - 1), (70, 70, 70), 1)
+
+  heights = counts / max(1.0, counts.max()) * (HIST_H - 2)
+  for i, h in enumerate(heights):
+    if h < 1:
+      continue
+    clipped = (i == 0 or i == HIST_BINS - 1) and share[i] >= HIST_CLIP
+    bx = x0 + i * 3
+    cv2.rectangle(frame, (bx, y1 - 1 - int(h)), (bx + 2, y1 - 1), RED if clipped else WHITE, -1)
+
+  cv2.rectangle(frame, (x0 - 1, y0 - 1), (x1, y1), (160, 160, 160), 1)
 
 # Zoom / pan by tapping an image (camera view and photo viewer):
 #   centre 60% (20%-80% across and down) -> zoom in, 1x -> 3x -> 5x
@@ -187,7 +221,7 @@ class PreviewScreen(Screen):
   BATTERY_REFRESH_S = 10 # cron only changes uptime once a minute
   IRIS_OPEN_S = 0.35 # the iris opening after each photo
 
-  ADJUSTABLE = ("wb", "ss", "iso")
+  ADJUSTABLE = ("wb", "ss", "iso", "contrast")
 
   def __init__(self, app):
     super().__init__(app)
@@ -195,7 +229,7 @@ class PreviewScreen(Screen):
     self.opened_at = time.time()
     self.last_activity = time.time()
     self.self_timer_fires_at = None # set while the shutter delay counts down
-    self.adjusting = None # "wb" / "ss" / "iso" while its < > picker is open
+    self.adjusting = None # an ADJUSTABLE key while its < > picker is open
     self.battery_text = uptime.remaining_display()
     self.battery_checked = time.time()
     self.iris_opened_at = 0 # see take_picture()
@@ -221,6 +255,10 @@ class PreviewScreen(Screen):
     if not c.recording_video:
       buttons.append(TextButton("settings", "settings", (SCREEN_W - MARGIN, BOTTOM_Y), align="right"))
 
+    # B&W only, under the histogram
+    if c.bw_enabled:
+      buttons.append(TextButton("contrast", c.contrast_display(), (SCREEN_W - MARGIN, HIST_Y + HIST_H + 30), align="right"))
+
     if self.adjusting:
       picker_y = BOTTOM_Y - 70
       buttons += [
@@ -236,11 +274,11 @@ class PreviewScreen(Screen):
 
   def setting_display(self, key):
     c = self.camera
-    return {"wb": c.white_balance_display, "ss": c.shutter_speed_display, "iso": c.iso_display}[key]()
+    return {"wb": c.white_balance_display, "ss": c.shutter_speed_display, "iso": c.iso_display, "contrast": c.contrast_display}[key]()
 
   def step_setting(self, key, delta):
     c = self.camera
-    {"wb": c.step_white_balance, "ss": c.step_shutter_speed, "iso": c.step_iso}[key](delta)
+    {"wb": c.step_white_balance, "ss": c.step_shutter_speed, "iso": c.step_iso, "contrast": c.step_contrast}[key](delta)
 
   def handle(self, event):
     self.last_activity = time.time()
@@ -325,6 +363,11 @@ class PreviewScreen(Screen):
 
   def render(self):
     frame = self.camera.get_preview_frame()
+
+    # measured before anything is drawn over the image
+    if self.camera.bw_enabled:
+      draw_histogram(frame)
+
     iris(frame, self.iris_openness()) # no-op once open; OSD stays on top
 
     for button in self.osd_buttons():
